@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: traffic-app-config
+  namespace: traffic
+data:
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  KAFKA_TOPIC: "pems04.sensor_ticks"
+  DATABASE_URL: "postgresql://traffic:traffic_demo@postgres:5432/traffic"
+  DISTANCE_PATH: "/app/data/raw/distance.csv"
+  DATA_PATH: "/app/data/raw/pems04.npz"
+  MODEL_PATH: "/app/artifacts/model.joblib"
+  SHARED_DIR: "/shared"
+  REPLAY_DELAY: "2"
+  PYTHONUNBUFFERED: "1"
+  REPLAY_TICKS: "60"
+  REPLAY_LOOP: "true"
+  REPLAY_START_STEP: "auto"
+  SCENARIO_TICK: "-1"
+  SCENARIO_DURATION: "6"
+  SCENARIO_SENSORS: "0,100,200"

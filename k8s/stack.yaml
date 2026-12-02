@@ -1,0 +1,431 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: traffic-kafka
+  namespace: traffic
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: traffic
+spec:
+  selector:
+    app: kafka
+  ports:
+    - name: broker
+      port: 9092
+      targetPort: 9092
+    - name: controller
+      port: 9093
+      targetPort: 9093
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+  namespace: traffic
+spec:
+  serviceName: kafka
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      securityContext:
+        fsGroup: 1000
+      volumes:
+        - name: kafka-data
+          persistentVolumeClaim:
+            claimName: traffic-kafka
+      containers:
+        - name: kafka
+          image: apache/kafka:3.9.1
+          ports:
+            - containerPort: 9092
+          env:
+            - name: KAFKA_NODE_ID
+              value: "1"
+            - name: KAFKA_PROCESS_ROLES
+              value: broker,controller
+            - name: KAFKA_LISTENERS
+              value: PLAINTEXT://:9092,CONTROLLER://:9093
+            - name: KAFKA_ADVERTISED_LISTENERS
+              value: PLAINTEXT://kafka:9092
+            - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+              value: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+            - name: KAFKA_CONTROLLER_LISTENER_NAMES
+              value: CONTROLLER
+            - name: KAFKA_CONTROLLER_QUORUM_VOTERS
+              value: 1@kafka:9093
+            - name: KAFKA_INTER_BROKER_LISTENER_NAME
+              value: PLAINTEXT
+            - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+              value: "1"
+            - name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
+              value: "1"
+            - name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
+              value: "1"
+            - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+              value: "true"
+            - name: CLUSTER_ID
+              value: 4L6g3nShT-eMCtK--X86sw
+            - name: KAFKA_LOG_DIRS
+              value: /var/lib/kafka/data
+            - name: KAFKA_HEAP_OPTS
+              value: -Xms256m -Xmx512m
+          volumeMounts:
+            - name: kafka-data
+              mountPath: /var/lib/kafka/data
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 250m
+            limits:
+              memory: 1Gi
+              cpu: "1"
+  # Single local PVC is mounted directly for this one-broker Minikube demo.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: traffic
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: traffic
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: traffic-db
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: traffic-db
+                  key: password
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: traffic-db
+                  key: database
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: pg-data
+              mountPath: /var/lib/postgresql/data
+            - name: schema
+              mountPath: /docker-entrypoint-initdb.d/001_schema.sql
+              subPath: 001_schema.sql
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 1Gi
+              cpu: "1"
+      volumes:
+        - name: pg-data
+          persistentVolumeClaim:
+            claimName: traffic-postgres
+        - name: schema
+          configMap:
+            name: traffic-static
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: traffic
+spec:
+  selector:
+    app: api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: traffic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: pems04-lambda-app:local
+          imagePullPolicy: IfNotPresent
+          command: ["uvicorn"]
+          args: ["traffic_density.deploy.api:app", "--host", "0.0.0.0", "--port", "8000"]
+          envFrom:
+            - configMapRef:
+                name: traffic-app-config
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: shared
+              mountPath: /shared
+            - name: dashboard
+              mountPath: /app/stack/dashboard.html
+              subPath: dashboard.html
+              readOnly: true
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 768Mi
+              cpu: "1"
+      volumes:
+        - name: shared
+          persistentVolumeClaim:
+            claimName: traffic-shared
+        - name: dashboard
+          configMap:
+            name: traffic-static
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: prepare-batch
+  namespace: traffic
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: prepare
+          image: pems04-lambda-app:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "traffic_density.deploy", "prepare"]
+          envFrom:
+            - configMapRef:
+                name: traffic-app-config
+          volumeMounts:
+            - name: shared
+              mountPath: /shared
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 250m
+            limits:
+              memory: 2Gi
+              cpu: "2"
+      volumes:
+        - name: shared
+          persistentVolumeClaim:
+            claimName: traffic-shared
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bridge
+  namespace: traffic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bridge
+  template:
+    metadata:
+      labels:
+        app: bridge
+    spec:
+      containers:
+        - name: bridge
+          image: pems04-lambda-app:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "traffic_density.deploy", "bridge"]
+          envFrom:
+            - configMapRef:
+                name: traffic-app-config
+          env:
+            - name: SPARK_LANDING_DIR
+              value: /shared/landing
+          volumeMounts:
+            - name: shared
+              mountPath: /shared
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 768Mi
+              cpu: "1"
+      volumes:
+        - name: shared
+          persistentVolumeClaim:
+            claimName: traffic-shared
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-speed
+  namespace: traffic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spark-speed
+  template:
+    metadata:
+      labels:
+        app: spark-speed
+    spec:
+      containers:
+        - name: spark-speed
+          image: pems04-spark:local
+          imagePullPolicy: IfNotPresent
+          command: ["/opt/spark/bin/spark-submit"]
+          args: ["--master", "local[2]", "--conf", "spark.driver.memory=768m", "/app/stack/spark_speed.py"]
+          env:
+            - name: SPARK_LANDING_DIR
+              value: /shared/landing
+            - name: SPEED_OUTPUT
+              value: /shared/speed_output
+            - name: SPEED_CHECKPOINT
+              value: /shared/checkpoints/speed
+          volumeMounts:
+            - name: shared
+              mountPath: /shared
+          resources:
+            requests:
+              memory: 1Gi
+              cpu: 500m
+            limits:
+              memory: 2Gi
+              cpu: "2"
+      volumes:
+        - name: shared
+          persistentVolumeClaim:
+            claimName: traffic-shared
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: predictor
+  namespace: traffic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: predictor
+  template:
+    metadata:
+      labels:
+        app: predictor
+    spec:
+      containers:
+        - name: predictor
+          image: pems04-lambda-app:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "traffic_density.deploy", "predictor"]
+          envFrom:
+            - configMapRef:
+                name: traffic-app-config
+          volumeMounts:
+            - name: shared
+              mountPath: /shared
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 250m
+            limits:
+              memory: 1Gi
+              cpu: "1"
+      volumes:
+        - name: shared
+          persistentVolumeClaim:
+            claimName: traffic-shared
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: producer
+  namespace: traffic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: producer
+  template:
+    metadata:
+      labels:
+        app: producer
+    spec:
+      containers:
+        - name: producer
+          image: pems04-lambda-app:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "traffic_density.deploy", "producer"]
+          envFrom:
+            - configMapRef:
+                name: traffic-app-config
+          volumeMounts:
+            - name: shared
+              mountPath: /shared
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 768Mi
+              cpu: "1"
+      volumes:
+        - name: shared
+          persistentVolumeClaim:
+            claimName: traffic-shared

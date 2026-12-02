@@ -6,4 +6,5 @@ logs/
 artifacts/*.joblib
 artifacts/*.json
 data/raw/*.zip
+data/processed/
 RUN_RESULTS.md

@@ -1,0 +1,35 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: spark-batch
+  namespace: traffic
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: spark-batch
+          image: pems04-spark:local
+          imagePullPolicy: IfNotPresent
+          command: ["/opt/spark/bin/spark-submit"]
+          args: ["--master", "local[2]", "--conf", "spark.driver.memory=768m", "/app/stack/spark_batch.py"]
+          env:
+            - name: BATCH_INPUT
+              value: /shared/batch_input/history.csv
+            - name: BATCH_OUTPUT
+              value: /shared/batch_output/seasonal
+          volumeMounts:
+            - name: shared
+              mountPath: /shared
+          resources:
+            requests:
+              memory: 1Gi
+              cpu: 500m
+            limits:
+              memory: 2Gi
+              cpu: "2"
+      volumes:
+        - name: shared
+          persistentVolumeClaim:
+            claimName: traffic-shared
