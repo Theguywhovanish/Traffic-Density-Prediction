@@ -7,7 +7,7 @@ import os
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("service", choices=["prepare", "producer", "bridge", "predictor"])
+    parser.add_argument("service", choices=["prepare", "producer", "ingest", "bridge", "predictor"])
     args = parser.parse_args()
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -24,6 +24,10 @@ def main():
         run()
     elif args.service == "bridge":
         from .bridge import run
+
+        run()
+    elif args.service == "ingest":
+        from .ingest import run
 
         run()
     else:

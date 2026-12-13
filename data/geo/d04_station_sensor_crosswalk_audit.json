@@ -1,0 +1,27 @@
+{
+  "candidate_map": "C:\\Python Project\\big data project\\Traffic-Density-Prediction\\data\\geo\\pems04_large_st_match_candidates.csv",
+  "feed_directory": "C:\\Python Project\\big data project\\Traffic-Density-Prediction\\data\\raw\\pems_realtime\\D04",
+  "archive_files_scanned": 333,
+  "unique_station_ids_in_archive": 3905,
+  "candidate_sensor_count": 307,
+  "unique_candidate_station_id_count": 307,
+  "candidate_station_id_collisions": 0,
+  "candidate_station_ids_ever_seen": 269,
+  "latest_file": "5minagg_20261213055500.txt",
+  "latest_interval": "2026-12-13 05:55:00",
+  "latest_file_station_rows": 3905,
+  "latest_file_unique_station_ids": 3905,
+  "latest_file_duplicate_station_rows": 0,
+  "all_archive_rows": 1300365,
+  "all_archive_duplicate_station_rows": 0,
+  "candidate_counts_by_evidence": {
+    "high_confidence_historical_candidate": 248,
+    "forced_provisional_assignment": 59
+  },
+  "candidate_ids_present_in_latest_by_evidence": {
+    "high_confidence_historical_candidate": 218,
+    "forced_provisional_assignment": 51
+  },
+  "candidate_ids_absent_from_archive": 38,
+  "note": "Station IDs are compared exactly with the first field of each crawled D04 record. Historical correlation candidates are not independently confirmed ground truth. Forced assignments remain provisional. The active model requires all 307 sensors."
+}

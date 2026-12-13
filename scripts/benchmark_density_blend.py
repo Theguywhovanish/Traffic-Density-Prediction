@@ -1,4 +1,5 @@
 """Calibrate the density blend on validation, then score it on the test period."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -20,7 +21,12 @@ from traffic_density.stid import STIDLite, _valid_origins
 
 
 def main():
-    folder = ROOT / "artifacts/stid_lite"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, default=ROOT / "data/raw/pems04.npz")
+    parser.add_argument("--graph", type=Path, default=ROOT / "data/raw/distance.csv")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "artifacts/stid_lite")
+    args = parser.parse_args()
+    folder = args.output_dir
     base = folder / "stid_lite.pt"
     extra = folder / "density_head.pt"
     ckpt = torch.load(base, weights_only=True, map_location="cpu")
@@ -29,7 +35,7 @@ def main():
     if (hashlib.sha256(base.read_bytes()).hexdigest() != details["base_sha256"]
             or list(HORIZONS) != details["horizons_steps"]):
         raise ValueError("Density head and STID checkpoint do not match")
-    data = load_pems04(ROOT / "data/raw/pems04.npz", ROOT / "data/raw/distance.csv")
+    data = load_pems04(args.data, args.graph)
     a, b = chronological_boundaries(data.steps)
     if (meta["split"] != {"train": [0, a], "validation": [a, b], "test": [b, data.steps]}
             or list(FEATURE_NAMES) != meta["feature_names"] or list(data.raw.shape) != meta["dataset_shape"]):

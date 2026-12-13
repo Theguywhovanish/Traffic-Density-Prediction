@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>PEMS04 · Lambda Traffic Monitor</title>
+<title>PeMS D04 Live Traffic Monitor</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"/>
 <style>
 :root{color-scheme:dark;--bg:#0b1324;--panel:#152137;--line:#304461;--text:#e7f0fc;--muted:#aabbd2;--mint:#95e3d6}
@@ -18,8 +18,6 @@ main{max-width:1120px;margin:26px auto;padding:0 22px}
 .panel-title h3{margin:0}.panel-title p{font-size:13px;margin:5px 0 0}
 .map-controls{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
 .map-control-group{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.replay-control input[type=range]{width:150px;padding:0;accent-color:#54d6b6;cursor:pointer}
-#replayDelayLabel{min-width:76px;color:var(--text);font-variant-numeric:tabular-nums}
 .toast{position:fixed;z-index:5;right:20px;top:18px;max-width:min(440px,calc(100vw - 40px));padding:14px 18px;border:1px solid #59d9bc;border-radius:10px;background:#163d3b;color:#eafffa;box-shadow:0 10px 32px #0007}
 .toast[hidden]{display:none}
 select,input{background:var(--bg);color:var(--text);border:1px solid #50627d;padding:9px 10px;border-radius:8px}
@@ -44,7 +42,7 @@ th{color:#adc3df;font-weight:600}.muted{color:var(--muted)}.ok{color:var(--mint)
 #nodeDetails{margin:10px 0;color:var(--text);font-size:14px}
 </style>
 </head><body>
-<header><h1>PEMS04 · Lambda Traffic Monitor</h1><p id="modelLabel"></p><p>Accelerated replay of historical detector data · Kafka → Spark → forecasts · not current roadway telemetry</p></header>
+<header><h1>PeMS District 4 · Traffic Monitor</h1><p id="modelLabel"></p><p>Live 5-minute measurements · PeMS crawl → Kafka → predictor → dashboard</p></header>
 <main>
 <div class="cards">
 <div class="card">Sensor observations<strong id="obs">—</strong><span class="sub">Persisted in PostgreSQL</span></div>
@@ -53,16 +51,15 @@ th{color:#adc3df;font-weight:600}.muted{color:var(--muted)}.ok{color:var(--mint)
 <div class="card">Spark batch status<strong id="batch">—</strong><span class="sub">Training-only historical baseline</span></div>
 </div>
 <section class="panel">
-<div class="panel-title"><div><h3>Geographic sensor map · historical replay</h3><p>Select a marker to inspect readings and forecasts.</p></div>
+<div class="panel-title"><div><h3>Geographic sensor map · District 4</h3><p>Select a marker to inspect readings and forecasts.</p></div>
 <div class="map-control-group"><button type="button" id="fitNodes">Show all nodes</button>
 <label class="map-controls">Color by <select id="mapMetric"><option value="flow">Flow</option><option value="occupancy">Occupancy</option><option value="speed">Speed</option><option value="density">Estimated density</option></select></label>
 <label class="map-controls">Density forecast horizon <select id="mapHorizon"></select></label>
-<label class="map-controls replay-control" for="replayDelay">Replay pace <input id="replayDelay" type="range" min="0.5" max="10" step="0.5" value="2"/><output id="replayDelayLabel">2.00s / tick</output></label>
 </div></div>
-<p id="replayControlStatus" class="sub" aria-live="polite">One data tick represents five simulated minutes.</p>
-<div id="geoMap" role="application" aria-label="Map of PEMS04 sensors with candidate station coordinates"></div>
+<p id="ingestStatus" class="sub" aria-live="polite">Waiting for D04 crawl data…</p>
+<div id="geoMap" role="application" aria-label="Map of PeMS District 4 sensors with candidate coordinates"></div>
 <div class="geo-stats">
-<div class="geo-stat">PEMS04 sensors<strong id="geoTotal">307</strong></div>
+<div class="geo-stat">Active D04 sensors<strong id="geoTotal">269</strong></div>
 <div class="geo-stat">Displayed on map<strong id="geoMapped">—</strong></div>
 <div class="geo-stat">Estimated positions<strong id="geoEstimated">—</strong></div>
 <div class="geo-stat">Missing coordinates<strong id="geoMissing">—</strong></div>
@@ -74,9 +71,9 @@ th{color:#adc3df;font-weight:600}.muted{color:var(--muted)}.ok{color:var(--mint)
 <p class="note">Map tiles © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Locations are candidates for visualization. Ambiguous traces have no assigned station ID. Road connectivity has not been verified.</p>
 </section>
 <section class="panel">
-<div class="panel-title"><div><h3>Sensor connection schematic · historical replay</h3><p>Click a node to inspect its latest readings and forecasts.</p></div></div>
-<p class="note">This schematic draws the supplied distance.csv sensor-neighbor graph for context only. Its edges are not verified roads or junctions.</p>
-<svg id="networkMap" viewBox="0 0 1000 560" role="img" aria-label="Schematic of PEMS04 sensor connections colored by latest readings">
+<div class="panel-title"><div><h3>Sensor connection schematic · 269-sensor graph</h3><p>Click a node to inspect its latest readings and forecasts.</p></div></div>
+<p class="note">This schematic draws the subset sensor-neighbor graph for context only. Its edges are not verified roads or junctions.</p>
+<svg id="networkMap" viewBox="0 0 1000 560" role="img" aria-label="Schematic of D04 sensor connections colored by latest readings">
 <g id="mapEdges"></g><g id="mapNodes"></g></svg>
 <div class="map-footer"><span id="mapSummary" class="map-status">Waiting for sensor readings…</span>
 <span class="legend"><span id="legendLow">Slow</span><span class="gradient"></span><span id="legendHigh">Fast</span></span></div>
@@ -84,19 +81,18 @@ th{color:#adc3df;font-weight:600}.muted{color:var(--muted)}.ok{color:var(--mint)
 </section>
 <section class="panel"><h3>Speed-layer snapshot</h3><p id="speed" class="muted">Waiting for Spark Structured Streaming…</p></section>
 <section class="panel"><h3>Live forecast quality</h3><div class="table-wrap"><table><thead><tr><th>Horizon</th><th>Verified examples</th><th>Online MAE (vehicles/mile)</th></tr></thead><tbody id="quality"></tbody></table></div></section>
-<section class="panel"><div class="panel-title"><div><h3>Sensor inspection</h3><p>Forecasts verify after their target tick arrives: +15 / +30 / +60 min means 3 / 6 / 12 replay ticks.</p></div><label>Sensor ID (0–306): <input id="sensor" type="number" min="0" max="306" value="0"/></label></div>
+<section class="panel"><div class="panel-title"><div><h3>Sensor inspection</h3><p>Forecasts verify after their target 5-minute measurements arrive.</p></div><label>Mapped source sensor <select id="sensor"></select></label></div>
 <p id="reconciliation" class="muted">Waiting for observations…</p>
 <p id="forecastWindow" class="sub">Loading recent forecast history…</p>
 <div class="table-wrap forecast-wrap"><table><thead><tr><th>Origin step</th><th>Horizon</th><th>Prediction (veh/mi)</th><th>Absolute error</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-<p class="sub">Historical source data are from 2018. Optional disturbances are synthetic and labeled.</p>
+<p class="sub">PeMS District 4 source data are 5-minute station aggregates. Density is estimated from flow and speed.</p>
 </main>
-<div id="loopToast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
 const n=v=>Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
 async function get(path){const r=await fetch(path);if(!r.ok)throw new Error(r.status);return r.json()}
-let replayComplete=false, positions=null, currentNetwork=null, currentGeo=null, geoMap=null, geoLayer=null, refreshing=false, loopCountSeen=null, toastTimer=null;
+let positions=null, currentNetwork=null, currentGeo=null, geoMap=null, geoLayer=null, refreshing=false;
 
 for(let horizon=5;horizon<=60;horizon+=5){const option=document.createElement('option');option.value=String(horizon);option.textContent=`+${horizon} min`;if(horizon===15)option.selected=true;$('mapHorizon').append(option)}
 function metricInfo(metric){return ({flow:{label:'Flow',unit:'vehicles / 5 min',max:900,high:'Higher flow'},occupancy:{label:'Occupancy',unit:'fraction',max:.8,high:'Higher occupancy'},speed:{label:'Speed',unit:'mph',max:85,high:'Slower speed'},density:{label:'Estimated density',unit:'vehicles / mile',max:180,high:'Higher density'}})[metric]}
@@ -144,9 +140,9 @@ function geoPopup(nodes){
     const value=node.telemetry_available?`${n(node[metric])} ${info.unit}`:'No telemetry';
     const forecast=node.forecast?`Density forecast (+${node.forecast.horizon_min} min): ${n(node.forecast.value)} vehicles / mile<br>Target: ${escapeHTML(node.forecast.target_time||`step ${node.forecast.target_step}`)}`:
       (node.telemetry_available?`Density forecast (+${horizon} min): ${currentGeo?.forecast_capability?.available_for_requested_horizon?'pending for this tick':'not supported by the active density-only model'}`:'Forecast unavailable without telemetry');
-    const label=node.location_method==='estimated'?`Estimated location (${node.candidate_count} stations share this trace)`:`Station candidate ${escapeHTML(node.station_id??'unknown')}`;
+    const label=node.mapping_evidence==='forced_provisional_assignment'?`Provisional station mapping ${escapeHTML(node.station_id??'unknown')}`:`Mapped station ${escapeHTML(node.station_id??'unknown')}`;
     const correlation=node.match_correlation==null?'':` · correlation ${n(node.match_correlation)}`;
-    const quality=node.telemetry_available?'Observed historical replay; missing/imputed/fallback provenance unavailable':'No telemetry at latest tick';
+    const quality=node.telemetry_available?'Observed PeMS D04 station aggregate; raw lane fields remain in the archive':'No telemetry at latest tick';
     const observedAt=currentGeo?.event_time?new Date(currentGeo.event_time).toLocaleString():'not yet observed';
     return `<hr><b>Sensor ${node.sensor_id}</b> · ${label}${escapeHTML(correlation)}<br>Lat/lon: ${Number(node.latitude).toFixed(6)}, ${Number(node.longitude).toFixed(6)}<br>${escapeHTML(info.label)}: ${value}<br>Observed at: ${escapeHTML(observedAt)}<br>${forecast}<br>Status: ${escapeHTML(quality)}${node.synthetic?' · synthetic scenario':''}`;
   }).join('')}</div>`;
@@ -169,7 +165,7 @@ function drawGeo(data){
   $('geoTotal').textContent=n(summary.total_sensors);$('geoMapped').textContent=n(summary.mapped_sensors);$('geoEstimated').textContent=n(summary.estimated_locations??0);$('geoMissing').textContent=n(summary.missing_coordinates);$('geoNoTelemetry').textContent=n(summary.sensors_without_telemetry);
   const metric=$('mapMetric').value,info=metricInfo(metric);$('geoLegendLow').textContent=metric==='speed'?'Fast':'Lower';$('geoLegendHigh').textContent=`${metric==='speed'?'Slow':info.high} (${info.unit})`;
   $('geoMapFallback').textContent=summary.estimated_locations?
-    `${summary.unique_flow_matches} unique January flow matches · ${summary.estimated_locations} estimated using route and neighboring sensors.`:
+    `${summary.unique_flow_matches} candidate coordinate matches · ${summary.estimated_locations} estimated locations.`:
     'Candidate locations require independent verification.';
   $('geoMap').hidden=!data.nodes.length;
   if(!data.nodes.length){$('geoSummary').textContent='No matching coordinates.';return}
@@ -192,16 +188,15 @@ function drawGeo(data){
   }
   if(openId!==undefined)markersById.get(openId)?.openPopup();
   if(bounds.length&&!geoMap._pems04Fit){geoMap.fitBounds(bounds,{padding:[22,22],maxZoom:11});geoMap._pems04Fit=true}
-  const event=data.event_time?new Date(data.event_time).toLocaleString():'waiting for first replay tick';
-  $('geoSummary').textContent=`${summary.mapped_sensors} coordinate candidates · ${summary.mapped_sensors_with_telemetry} with telemetry · replay time ${event} · horizon +${data.forecast_capability.requested_horizon_min} min`;
-  if(replayComplete){$('geoSummary').classList.remove('stale');return}
-  const received=Date.parse(data.last_received_at||'');const age=Number.isFinite(received)?Math.max(0,Math.round((Date.now()-received)/1000)):null;
-  $('geoSummary').classList.toggle('stale',age===null||age>15);if(age!==null&&age>15)$('geoSummary').textContent+=` · stale, last receipt ${age}s ago`;
+  const event=data.event_time?new Date(data.event_time).toLocaleString():'waiting for first D04 tick';
+  $('geoSummary').textContent=`${summary.mapped_sensors} coordinate candidates · ${summary.mapped_sensors_with_telemetry} with telemetry · feed time ${event} · horizon +${data.forecast_capability.requested_horizon_min} min`;
+  const eventMs=Date.parse(data.event_time||'');const age=Number.isFinite(eventMs)?Math.max(0,Math.round((Date.now()-eventMs)/1000)):null;
+  $('geoSummary').classList.toggle('stale',age===null||age>900);if(age!==null&&age>900)$('geoSummary').textContent+=` | feed stale by ${Math.floor(age/60)}m`;
 }
 function drawGeoUnavailable(message){
-  $('geoTotal').textContent='307';$('geoMapped').textContent='0';$('geoEstimated').textContent='—';$('geoMissing').textContent='307';$('geoNoTelemetry').textContent='—';
+  $('geoTotal').textContent='269';$('geoMapped').textContent='0';$('geoEstimated').textContent='—';$('geoMissing').textContent='269';$('geoNoTelemetry').textContent='—';
   $('geoSummary').textContent=`Geographic map unavailable: ${message}`;$('geoSummary').classList.add('stale');
-  $('geoMapFallback').textContent='Supply or generate data/geo/sensor_coordinates.csv to enable the geographic map. The existing replay dashboard remains available.';
+  $('geoMapFallback').textContent='Supply or generate data/geo/sensor_coordinates.csv to enable the geographic map. The live D04 dashboard remains available.';
   currentGeo=null;markersById.clear();if(geoLayer)geoLayer.clearLayers();
   $('geoMap').hidden=true;
 }
@@ -257,60 +252,48 @@ function drawNetwork(data){
   $('mapSummary').textContent=`${data.nodes.length} sensors · tick ${data.step} · ${data.event_time||'awaiting timestamp'} · schematic positions`;
 }
 function updateFreshness(status){
-  if(replayComplete){
-    $('mapSummary').classList.remove('stale');
-    $('mapSummary').textContent+=' · replay complete';
-    return;
+  const ingest=status.ingest_status||{};
+  const eventTime=status.last_event_time;
+  const eventMs=Date.parse(eventTime||'');
+  const age=Number.isFinite(eventMs)?Math.max(0,Math.round((Date.now()-eventMs)/1000)):null;
+  const count=Number(status.latest_tick_sensor_count||0), expected=Number(status.expected_sensors||269);
+  const provisional=Number(status.provisional_mapping_sensors||0);
+  const timeText=eventTime?new Date(eventTime).toLocaleString():'waiting for first complete tick';
+  const sourceFile=status.last_source_file||ingest.last_source_file||'';
+  const error=ingest.last_error;
+  const stale=age===null||age>900||count!==expected||Boolean(error);
+  const ageText=age===null?'':` | feed age ${Math.floor(age/60)}m`;
+  const fileText=sourceFile?` | ${sourceFile}`:'';
+  $('ingestStatus').textContent=error?`Ingest error: ${error}`:`PeMS D04 ${count}/${expected} sensors | ${provisional} provisional station mappings | ${timeText}${ageText}${fileText}`;
+  $('ingestStatus').classList.toggle('stale',stale);
+  $('mapSummary').classList.toggle('stale',stale);
+  if(currentNetwork?.nodes.length){
+    $('mapSummary').textContent=`${currentNetwork.nodes.length}/${expected} live sensors | ${timeText}${ageText}`;
   }
-  const received=Date.parse(status.last_received_at||'');
-  if(!Number.isFinite(received))return;
-  const age=Math.max(0,Math.round((Date.now()-received)/1000));
-  $('mapSummary').classList.toggle('stale',age>10);
-  $('mapSummary').textContent+=age<=10?' · replay updating':` · paused, last write ${age}s ago`;
 }
-function showLoopNotice(count,replay){
-  const when=replay.loop_started_at?` at ${new Date(replay.loop_started_at).toLocaleTimeString()}`:'';
-  $('loopToast').textContent=`Replay loop ${count} started${when} — playback wrapped to the beginning of the PEMS04 dataset.`;
-  $('loopToast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('loopToast').hidden=true,12000);
-}
-function observeReplay(replay){
-  const count=Number(replay?.loop_count||0);
-  if(loopCountSeen===null){
-    let seen=0;try{seen=Number(sessionStorage.getItem('pems04-loop-count')||0)}catch{}
-    if(count>seen)showLoopNotice(count,replay);
-  }else if(count>loopCountSeen)showLoopNotice(count,replay);
-  loopCountSeen=count;try{sessionStorage.setItem('pems04-loop-count',String(count))}catch{}
-}
-function showReplayDelay(value){$('replayDelay').value=value;$('replayDelayLabel').textContent=`${Number(value).toFixed(2)}s / tick`}
-async function loadReplayControl(){try{const control=await get('/api/replay/control');showReplayDelay(control.delay_seconds);$('replayControlStatus').textContent=`${control.loop_enabled?'Continuous loop on':'Loop off'} · one tick represents five simulated minutes`}catch{$('replayControlStatus').textContent='Replay control unavailable'}}
-async function saveReplayDelay(){
-  try{
-    const response=await fetch('/api/replay/control',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({delay_seconds:Number($('replayDelay').value)})});
-    if(!response.ok)throw new Error(response.status);
-    const saved=await response.json();showReplayDelay(saved.delay_seconds);
-    $('replayControlStatus').textContent=`Applied · one 5-minute data tick every ${Number(saved.delay_seconds).toFixed(2)} seconds`;
-  }catch(err){$('replayControlStatus').textContent=`Could not save replay pace: ${err.message}`}
+function syncSensorOptions(sensorIds){
+  const select=$('sensor'), ids=sensorIds.map(Number), current=Number(select.value);
+  if(select.options.length!==ids.length||ids.some((id,index)=>Number(select.options[index]?.value)!==id)){
+    select.innerHTML=ids.map(id=>`<option value="${id}">Sensor ${id}</option>`).join('');
+  }
+  if(ids.length&&!ids.includes(current))select.value=String(ids[0]);
 }
 async function refresh(){if(refreshing)return;refreshing=true;try{
   const horizon=Number($('mapHorizon').value);const [s,m,net,geoResult]=await Promise.all([get('/api/status'),get('/api/metrics'),get('/api/network'),get(`/api/geo/network?horizon_min=${horizon}`).then(data=>({data})).catch(error=>({error:error.message}))]);
-  $('modelLabel').textContent='Density model · '+s.model+' · +15 / +30 / +60 min';
+  syncSensorOptions(s.sensor_ids||[]);
+  $('modelLabel').textContent=`${s.dataset} | ${s.model} | ${s.expected_sensors} mapped sensors | +15 / +30 / +60 min density`;
   $('obs').textContent=n(s.sensor_observations);$('pred').textContent=n(s.forecasts);
   $('verified').textContent=n(s.verified_forecasts);$('batch').textContent=s.batch_ready?'READY':'WAITING';
   $('batch').className=s.batch_ready?'ok':'warn';
-  $('speed').textContent=s.spark_speed_latest?`Tick ${s.spark_speed_latest.step} · ${n(s.spark_speed_latest.sensor_count)} sensors · mean density ${n(s.spark_speed_latest.mean_density)} veh/mi · mean speed ${n(s.spark_speed_latest.mean_speed)} mph`:'Waiting for Spark…';
-  $('quality').innerHTML=m.online_metrics.map(r=>`<tr><td>+${r.horizon_min} min</td><td>${n(r.n)}</td><td>${n(r.mae)}</td></tr>`).join('')||'<tr><td colspan="3">Not enough replayed targets yet</td></tr>';
-  replayComplete=s.replay_status?.running===false && s.replay_status?.loop_enabled===false;
-  $('replayDelay').disabled=replayComplete;
-  if(replayComplete)$('replayControlStatus').textContent='Replay complete · showing the final recorded tick';
-  currentNetwork=net;if(geoResult.data)drawGeo(geoResult.data);else drawGeoUnavailable(geoResult.error);drawNetwork(net);updateFreshness(s);observeReplay(s.replay_status);
-  const sid=Math.min(306,Math.max(0,Number($('sensor').value)||0));
+  $('speed').textContent=s.spark_speed_latest?`Tick ${s.spark_speed_latest.step} | ${n(s.spark_speed_latest.sensor_count)} sensors | mean density ${n(s.spark_speed_latest.mean_density)} veh/mi | mean speed ${n(s.spark_speed_latest.mean_speed)} mph`:'Waiting for live Spark output?';
+  $('quality').innerHTML=m.online_metrics.map(r=>`<tr><td>+${r.horizon_min} min</td><td>${n(r.n)}</td><td>${n(r.mae)}</td></tr>`).join('')||'<tr><td colspan="3">Waiting for live targets to arrive</td></tr>';
+  currentNetwork=net;if(geoResult.data)drawGeo(geoResult.data);else drawGeoUnavailable(geoResult.error);drawNetwork(net);updateFreshness(s);
+  const sid=Number($('sensor').value||s.sensor_ids?.[0]||0);
   const [rec,f]=await Promise.all([get(`/api/reconciliation/${sid}`),get(`/api/forecasts/${sid}?limit=45`)]);
-  $('reconciliation').textContent=rec.status==='ready'?`Observed: ${n(rec.observed_density)} · Historical baseline: ${n(rec.historical_mean_density)} · Difference: ${n(rec.density_delta)} vehicles/mile`:`Status: ${rec.status}`;
+  $('reconciliation').textContent=rec.status==='ready'?`Observed: ${n(rec.observed_density)} | Historical baseline: ${n(rec.historical_mean_density)} | Difference: ${n(rec.density_delta)} vehicles/mile`:`Status: ${rec.status}`;
   const verified=f.forecasts.filter(r=>r.absolute_error!=null).length;
-  $('forecastWindow').textContent=`${verified} verified · ${f.forecasts.length-verified} pending in the 15 most recent forecast origins`;
+  $('forecastWindow').textContent=`${verified} verified | ${f.forecasts.length-verified} pending in the 15 most recent forecast origins`;
   $('rows').innerHTML=f.forecasts.map(r=>`<tr><td>${r.origin_step}</td><td>+${r.horizon_min} min</td><td>${n(r.predicted_density)}</td><td>${r.absolute_error==null?'Pending':n(r.absolute_error)}</td></tr>`).join('')||'<tr><td colspan="4">Waiting for predictor</td></tr>';
 }catch(err){$('speed').textContent='Service warming up: '+err.message}finally{refreshing=false}}
-refresh();loadReplayControl();setInterval(refresh,3000);$('sensor').addEventListener('change',refresh);$('mapMetric').addEventListener('change',()=>{if(currentNetwork)drawNetwork(currentNetwork);if(currentGeo)drawGeo(currentGeo)});$('mapHorizon').addEventListener('change',refresh);
-$('replayDelay').addEventListener('input',()=>{$('replayDelayLabel').textContent=`${Number($('replayDelay').value).toFixed(2)}s / tick`;$('replayControlStatus').textContent='Release to apply the new pace'});
-$('replayDelay').addEventListener('change',saveReplayDelay);
+refresh();setInterval(refresh,3000);$('sensor').addEventListener('change',refresh);$('mapMetric').addEventListener('change',()=>{if(currentNetwork)drawNetwork(currentNetwork);if(currentGeo)drawGeo(currentGeo)});$('mapHorizon').addEventListener('change',refresh);
 </script></body></html>

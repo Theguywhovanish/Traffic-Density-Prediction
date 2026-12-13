@@ -57,8 +57,26 @@ def train_pipeline(
     train_ticks: int = 500,
     eval_ticks: int = 200,
     seed: int = 42,
+    sensor_mapping: list[dict] | None = None,
 ) -> dict:
     data = load_pems04(data_path, graph_path)
+    normalized_mapping = None
+    if sensor_mapping is not None:
+        if len(sensor_mapping) != data.sensors:
+            raise ValueError("sensor_mapping length must match the model sensor count")
+        normalized_mapping = []
+        for model_sensor_id, row in enumerate(sensor_mapping):
+            if int(row.get("model_sensor_id", -1)) != model_sensor_id:
+                raise ValueError("sensor_mapping must be ordered by contiguous model_sensor_id")
+            normalized_mapping.append({
+                "model_sensor_id": model_sensor_id,
+                "source_sensor_id": int(row["source_sensor_id"]),
+                "station_id": int(row["station_id"]),
+                "mapping_evidence": str(row["mapping_evidence"]),
+            })
+        if (len({row["source_sensor_id"] for row in normalized_mapping}) != data.sensors
+                or len({row["station_id"] for row in normalized_mapping}) != data.sensors):
+            raise ValueError("sensor_mapping must have unique source sensor and station IDs")
     train_end, val_end = chronological_boundaries(data.steps)
     train_origins = choose_times(LOOKBACK, train_end, train_ticks, seed)
     X_train, y_train, _ = supervised_sample(data, train_origins)
@@ -90,6 +108,8 @@ def train_pipeline(
         "model": "StandardScaler + Ridge(alpha=20, solver=lsqr), multi-output",
         "generated_utc": datetime.now(timezone.utc).isoformat(),
     }
+    if normalized_mapping is not None:
+        metadata["sensor_mapping"] = normalized_mapping
     artifacts = Path(artifacts_dir)
     artifacts.mkdir(parents=True, exist_ok=True)
     joblib.dump({"estimator": estimator, "metadata": metadata}, artifacts / "model.joblib")

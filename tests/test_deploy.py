@@ -74,7 +74,8 @@ class StackTest(unittest.TestCase):
     def test_producer_to_forecaster_no_future_access(self):
         model_dir = self.root / "model"
         train_pipeline(self.data, self.graph, model_dir, train_ticks=25, eval_ticks=6)
-        forecaster = StatefulForecaster(model_dir / "model.joblib", self.graph, sensors=6)
+        # Serving can derive the 269 (or fixture) sensor count from model metadata.
+        forecaster = StatefulForecaster(model_dir / "model.joblib", self.graph)
         events = list(replay_messages(self.raw, 230, ticks=16))
         self.assertEqual(events[0]["step"], 218)
         forecasts = []

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 import numpy as np
 
 from .data import TrafficData
@@ -23,7 +25,8 @@ FEATURE_NAMES = (
 
 
 def feature_matrix(data: TrafficData, step: int, sensor_ids: np.ndarray | None = None,
-                   time_step_override: int | None = None) -> np.ndarray:
+                   time_step_override: int | None = None,
+                   calendar_timestamp: datetime | str | None = None) -> np.ndarray:
     """Features use observations at or before step, never future observations."""
     if step < LOOKBACK or step >= data.steps:
         raise IndexError(f"step={step}, require {LOOKBACK} <= step < {data.steps}")
@@ -43,9 +46,15 @@ def feature_matrix(data: TrafficData, step: int, sensor_ids: np.ndarray | None =
     features.extend((past_density.mean(axis=0), past_density.std(axis=0)))
     features.append(raw[step - 11:step + 1, :, 1][:, ids].mean(axis=0))
     features.append(raw[step - 11:step + 1, :, 2][:, ids].mean(axis=0))
-    calendar_step = step if time_step_override is None else time_step_override
-    slot = calendar_step % 288
-    day = (calendar_step // 288) % 7  # 2018-01-01 was a Monday
+    if calendar_timestamp is None:
+        calendar_step = step if time_step_override is None else time_step_override
+        slot = calendar_step % 288
+        day = (calendar_step // 288) % 7  # 2018-01-01 was a Monday
+    else:
+        if isinstance(calendar_timestamp, str):
+            calendar_timestamp = datetime.fromisoformat(calendar_timestamp.replace("Z", "+00:00"))
+        slot = calendar_timestamp.hour * 12 + calendar_timestamp.minute // 5
+        day = calendar_timestamp.weekday()
     for val in (np.sin(2 * np.pi * slot / 288), np.cos(2 * np.pi * slot / 288),
                 np.sin(2 * np.pi * day / 7), np.cos(2 * np.pi * day / 7)):
         features.append(np.full(len(ids), val, dtype=np.float32))

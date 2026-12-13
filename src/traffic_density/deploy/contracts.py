@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
@@ -60,12 +61,24 @@ def tick_to_partial_array(event: dict, expected_sensors: int = 307) -> tuple[np.
     Version 1 remains strict and backward compatible. Version 2 maps null to
     internal NaN; callers must clean or retain it before JSON serialization.
     """
-    if event.get("source") != "PEMS04" or event.get("version") not in (1, 2):
+    source = event.get("source")
+    if source not in ("PEMS04", "PEMS_D04") or event.get("version") not in (1, 2):
         raise ValueError("Unsupported event source/schema version")
-    if not isinstance(event.get("step"), int) or event["step"] < 0:
+    if not isinstance(event.get("step"), int) or isinstance(event.get("step"), bool) or event["step"] < 0:
         raise ValueError("Invalid timestamp step")
-    if event.get("timestamp") != TrafficData.timestamp(event["step"]):
-        raise ValueError("Event timestamp does not match step")
+    if source == "PEMS04":
+        if event.get("timestamp") != TrafficData.timestamp(event["step"]):
+            raise ValueError("Event timestamp does not match step")
+    else:
+        try:
+            event_time = datetime.fromisoformat(str(event.get("timestamp", "")).replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("D04 event timestamp must be ISO-8601") from exc
+        if event_time.tzinfo is None:
+            raise ValueError("D04 event timestamp must include its timezone offset")
+        epoch_seconds = event_time.astimezone(timezone.utc).timestamp()
+        if int(epoch_seconds) % 300 or int(epoch_seconds // 300) != event["step"]:
+            raise ValueError("D04 event timestamp does not match its five-minute step")
     observations = event.get("observations")
     if not isinstance(observations, list) or len(observations) != expected_sensors:
         raise ValueError(f"Expected exactly {expected_sensors} sensor readings")
@@ -103,6 +116,23 @@ def tick_to_array(event: dict, expected_sensors: int = 307) -> np.ndarray:
     return data
 
 
+def validate_event_mapping(event: dict, sensor_mapping: list[dict]) -> None:
+    """Check D04 station identities against the model's compact sensor order."""
+    if event.get("source") != "PEMS_D04":
+        return
+    if len(event.get("observations", [])) != len(sensor_mapping):
+        raise ValueError("D04 event and model sensor mapping sizes differ")
+    expected = {int(row["model_sensor_id"]): row for row in sensor_mapping}
+    for record in event["observations"]:
+        model_id = record.get("sensor_id")
+        row = expected.get(model_id)
+        if row is None:
+            raise ValueError(f"D04 event has unmapped model sensor ID {model_id!r}")
+        if (record.get("source_sensor_id") != int(row["source_sensor_id"])
+                or record.get("station_id") != int(row["station_id"])):
+            raise ValueError(f"D04 identity mismatch for model sensor {model_id}")
+
+
 def synthetic_sensors(event: dict) -> set[int]:
     """Share per-sensor repair flags across the database and streaming output."""
     repaired = {row["sensor_id"] for row in event.get("imputation_provenance", [])}
@@ -114,8 +144,10 @@ def synthetic_sensors(event: dict) -> set[int]:
 def rows_for_spark(event: dict, data: np.ndarray) -> list[dict]:
     density = estimate_density(data[:, 0], data[:, 2])
     synthetic = synthetic_sensors(event)
+    identities = {int(row["sensor_id"]): row for row in event.get("observations", [])}
     return [
-        {"step": event["step"], "timestamp": event["timestamp"], "sensor_id": int(i),
+        {"step": event["step"], "timestamp": event["timestamp"],
+         "sensor_id": int(identities.get(i, {}).get("source_sensor_id", i)),
          "flow": float(row[0]), "occupancy": float(row[1]), "speed": float(row[2]),
          "density": float(density[i]), "synthetic": i in synthetic}
         for i, row in enumerate(data)

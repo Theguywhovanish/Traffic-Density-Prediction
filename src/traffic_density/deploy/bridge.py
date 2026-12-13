@@ -43,12 +43,14 @@ def run() -> None:
 
     servers = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092").split(",")
     topic = os.getenv("KAFKA_TOPIC", "pems04.sensor_ticks")
+    group_id = os.getenv("BRIDGE_GROUP_ID", "pems04-spark-bridge-v1")
+    expected_sensors = int(os.getenv("EXPECTED_SENSORS", "307"))
     folder = os.getenv("SPARK_LANDING_DIR", "/shared/landing")
     consumer = None
     for attempt in range(40):
         try:
             consumer = KafkaConsumer(topic, bootstrap_servers=servers,
-                                     group_id="pems04-spark-bridge-v1", enable_auto_commit=False,
+                                     group_id=group_id, enable_auto_commit=False,
                                      auto_offset_reset="earliest", value_deserializer=json.loads)
             break
         except Exception as exc:
@@ -57,6 +59,6 @@ def run() -> None:
     if consumer is None:
         raise RuntimeError("Kafka not available")
     for message in consumer:
-        path = publish_atomic(message.value, folder)
+        path = publish_atomic(message.value, folder, expected_sensors=expected_sensors)
         consumer.commit()
         LOG.info("KAFKA -> SPARK step=%s file=%s", message.value["step"], path.name)

@@ -1,4 +1,6 @@
 """Export the paired STID checkpoints into a NumPy-only serving bundle."""
+import argparse
+import csv
 from pathlib import Path
 import hashlib
 import json
@@ -14,8 +16,35 @@ from traffic_density.features import FEATURE_NAMES, HORIZONS
 from traffic_density.stid import target_calendar
 
 
+def read_sensor_mapping(path: Path | None, sensors: int) -> list[dict]:
+    if path is None:
+        return []
+    with path.open("r", newline="", encoding="utf-8-sig") as stream:
+        reader = csv.DictReader(stream)
+        required = {"model_sensor_id", "source_sensor_id", "station_id", "mapping_evidence"}
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError(f"Mapping CSV requires columns {sorted(required)}")
+        rows = list(reader)
+    result = [{"model_sensor_id": int(row["model_sensor_id"]),
+               "source_sensor_id": int(row["source_sensor_id"]),
+               "station_id": int(row["station_id"]),
+               "mapping_evidence": row["mapping_evidence"]}
+              for row in rows]
+    if (len(result) != sensors
+            or [row["model_sensor_id"] for row in result] != list(range(sensors))
+            or len({row["source_sensor_id"] for row in result}) != sensors
+            or len({row["station_id"] for row in result}) != sensors):
+        raise ValueError(f"Mapping CSV must contain {sensors} unique, ordered sensor identities")
+    return result
+
+
 def main():
-    folder = ROOT / "artifacts/stid_lite"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "artifacts/stid_lite")
+    parser.add_argument("--output", type=Path, default=ROOT / "artifacts/stid_hybrid.npz")
+    parser.add_argument("--mapping", type=Path, default=None)
+    args = parser.parse_args()
+    folder = args.output_dir
     base, head = folder / "stid_lite.pt", folder / "density_head.pt"
     cfg = json.loads((folder / "density_blend.json").read_text(encoding="utf-8"))
     for path, field in ((base, "base_sha256"), (head, "density_head_sha256")):
@@ -23,16 +52,20 @@ def main():
             raise ValueError(f"Blend calibration does not match {path.name}")
     model, extra = [torch.load(p, map_location="cpu", weights_only=True) for p in (base, head)]
     m, e = model["metadata"], extra["metadata"]
+    sensors = int(m["dataset_shape"][1])
     if (m["feature_names"] != list(FEATURE_NAMES) or e["base_sha256"] != cfg["base_sha256"]
             or cfg["horizons_steps"] != list(HORIZONS) or e["horizons_steps"] != list(HORIZONS)
-            or m["sensor_order"] != list(range(307)) or len(cfg["rules"]) != len(HORIZONS)):
+            or m["sensor_order"] != list(range(sensors))
+            or int(e["dataset_shape"][1]) != sensors or len(cfg["rules"]) != len(HORIZONS)):
         raise ValueError("Incompatible feature or horizon contract")
     weights = {k: t.numpy() for k, t in model["state_dict"].items()}
     weights.update({"head."+k: t.numpy() for k, t in extra["state_dict"].items()})
     metadata = {k: cfg[k] for k in ("base_sha256","density_head_sha256","horizons_steps","floor_mph","rules")}
     metadata.update(format="stid-hybrid-1", density_scale=e["scale"], feature_names=m["feature_names"],
-                    dataset_shape=m["dataset_shape"])
-    target = ROOT / "artifacts/stid_hybrid.npz"
+                    dataset_shape=m["dataset_shape"],
+                    sensor_mapping=read_sensor_mapping(args.mapping, sensors))
+    target = args.output
+    target.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(target, metadata=json.dumps(metadata), mean=np.float32(m["feature_mean"]),
                         scale=np.float32(m["feature_scale"]), calendar=target_calendar(7*288), **weights)
     print("Exported", target, target.stat().st_size, "bytes")

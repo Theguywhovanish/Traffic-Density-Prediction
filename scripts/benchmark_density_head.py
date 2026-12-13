@@ -1,5 +1,6 @@
 """Fit a separate density head on frozen STID-lite features at 15/30/60 min."""
 from pathlib import Path
+import argparse
 import hashlib
 import json
 import sys
@@ -35,13 +36,18 @@ def batches(data, model, meta, origins):
 
 
 def main():
-    folder = ROOT / "artifacts/stid_lite"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, default=ROOT / "data/raw/pems04.npz")
+    parser.add_argument("--graph", type=Path, default=ROOT / "data/raw/distance.csv")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "artifacts/stid_lite")
+    args = parser.parse_args()
+    folder = args.output_dir
     base = folder / "stid_lite.pt"
     ckpt = torch.load(base, weights_only=True, map_location="cpu")
     meta = ckpt["metadata"]
     torch.set_num_threads(meta["threads"])
     torch.manual_seed(meta["seed"])
-    data = load_pems04(ROOT / "data/raw/pems04.npz", ROOT / "data/raw/distance.csv")
+    data = load_pems04(args.data, args.graph)
     a, b = chronological_boundaries(data.steps)
     if meta["split"] != {"train": [0, a], "validation": [a, b], "test": [b, data.steps]} or (
             list(FEATURE_NAMES) != meta["feature_names"] or list(data.raw.shape) != meta["dataset_shape"]):
@@ -80,6 +86,8 @@ def main():
     del x, y, validation
     head.load_state_dict(state)
     info = {"base_sha256": hashlib.sha256(base.read_bytes()).hexdigest(), "scale": scale,
+            "dataset_shape": list(data.raw.shape), "feature_names": list(FEATURE_NAMES),
+            "split": {"train": [0, a], "validation": [a, b], "test": [b, data.steps]},
             "seed": meta["seed"], "horizons_steps": list(HORIZONS), "best_epoch": best_epoch,
             "validation_rmse": history, "train_origins": len(train), "test_origins": len(test)}
     outputs = {k: [] for k in ("direct", "ratio", "ratio_train_speed_floor")}

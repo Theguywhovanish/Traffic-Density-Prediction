@@ -5,6 +5,7 @@ __pycache__/
 logs/
 artifacts/*.joblib
 artifacts/*.json
+artifacts/d04_269/
 data/raw/*.zip
 data/raw/pems_realtime/
 data/pems_crawler.sqlite3

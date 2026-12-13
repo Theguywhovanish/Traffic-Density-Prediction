@@ -103,6 +103,21 @@ python scripts/crawl_pems.py --districts 3,4,5
 
 The crawler follows only `Recent files` links whose landing-page row is labeled `5-minute aggregate`. It ignores the changing `5minagg_latest.txt` alias, retries unsuccessful files on later cycles, records successful URLs and SHA-256 checksums in SQLite, and rejects empty files or responses that do not look like PeMS TXT data. If PeMS changes the page or file format, the cycle logs an error and does not treat the feed as empty. Inspection details are in [docs/site-inspection.md](docs/site-inspection.md).
 
+## Run live predictions for the 269 mapped D04 sensors
+
+The live stack reads the host crawler's `data/raw/pems_realtime/D04/` directory. Start the crawler separately with `python scripts/crawl_pems.py` (or keep the existing crawler process running). The Compose stack does not start a second crawler. Confirm that `data/geo/d04_269_sensor_mapping.csv`, `data/processed/d04_sensor_subset_269/distance_d04_subset.csv`, and `artifacts/d04_269/model.joblib` exist before starting it.
+
+From the repository root, run:
+
+```powershell
+docker compose up --build -d
+python scripts/verify_stack.py --wait-seconds 240 --require-events
+```
+
+The ingest service publishes the latest 13 contiguous, complete crawl ticks to a dedicated live Kafka topic, then polls for new files every 15 seconds. Thirteen ticks provide the model's 60-minute history plus the current observation. The predictor persists the 269 live readings and +15 / +30 / +60 minute density forecasts. The dashboard is at [http://localhost:8000](http://localhost:8000).
+
+Check service progress with `docker compose logs -f ingest predictor bridge spark-speed api`. `/api/status` reports the latest feed time, sensor count, provisional mapping count, and ingest errors. An incomplete or malformed tick is skipped and reported in the ingest status. The 269 station crosswalk contains 51 provisional assignments; those are labeled in sensor inspection.
+
 ## Input validation and optional STID-lite benchmark
 
 Check the local training inputs before training:
@@ -113,20 +128,23 @@ python scripts/check_inputs.py
 
 The PEMS04 NPZ stores row order rather than an explicit timestamp vector; the checker reports this limitation and uses the dataset's documented five-minute index assumption. `distance.csv` is a 340-edge neighbor graph, not verified road or junction topology.
 
-The optional STID-lite predictor is versioned separately from the existing density model. It predicts raw flow, occupancy, and speed for all 12 horizons (5 through 60 minutes), and writes `stid_lite.pt`, `benchmark.csv`, `benchmark.json`, and `benchmark.md` under `artifacts/stid_lite/`. It does not replace the model used by the existing dashboard or producer.
+The live D04 stack now uses a 269-sensor STID-lite model with a validation-calibrated density head. Its raw STID checkpoint predicts flow, occupancy, and speed at 12 horizons; the exported NumPy bundle serves estimated density at +15 / +30 / +60 minutes. PyTorch is only needed for training, not for the live predictor container.
 
-Install the CPU-only PyTorch dependency and run the offline benchmark:
+Install the CPU-only PyTorch dependency and train the D04 subset model plus density head:
 
 ```powershell
 python -m pip install -r requirements-stid.txt
-python scripts/train_stid.py
+python scripts/train_stid.py --data data/processed/d04_sensor_subset_269/pems04_d04_subset.npz --graph data/processed/d04_sensor_subset_269/distance_d04_subset.csv --output artifacts/d04_269/stid --max-train-origins 1000 --validation-origins 256 --epochs 12 --patience 3 --batch-size 8192 --threads 4 --seed 42
+python scripts/benchmark_density_head.py --data data/processed/d04_sensor_subset_269/pems04_d04_subset.npz --graph data/processed/d04_sensor_subset_269/distance_d04_subset.csv --output-dir artifacts/d04_269/stid
+python scripts/benchmark_density_blend.py --data data/processed/d04_sensor_subset_269/pems04_d04_subset.npz --graph data/processed/d04_sensor_subset_269/distance_d04_subset.csv --output-dir artifacts/d04_269/stid
+python scripts/export_stid_hybrid.py --output-dir artifacts/d04_269/stid --output artifacts/d04_269/stid/stid_hybrid.npz --mapping data/geo/d04_269_sensor_mapping.csv
 ```
 
-Training and scoring the full test span can use substantial CPU and memory. Run it when the PeMS crawler is stopped or on another machine so it does not delay crawler polling. This benchmark uses the bundled historical PEMS04 tensor; it does not turn the current replay dashboard into live PeMS telemetry.
+The STID checkpoint, density head, calibration and deploy bundle are saved under `artifacts/d04_269/stid/`. The test benchmark uses all 2,537 holdout origins and reports MAE improvements over persistence of 11.26%, 22.09%, and 36.78% at +15, +30, and +60 minutes. Recreate the predictor after retraining so it loads the new bundle. The separate default command `python scripts/train_stid.py` still uses the original 307-sensor PEMS04 tensor.
 
-The causal cleaner module is `src/traffic_density/cleaning.py`. It preserves observed zero flow, leaves missing occupancy/speed missing, and serializes missing values as `null`. It only uses a junction solver when given a topology file marked verified and with a cited source; the supplied `distance.csv` is deliberately not treated as road topology. Current deployment events are complete replay ticks, so the cleaner and STID model are not switched into the serving path by default.
+The causal cleaner module is `src/traffic_density/cleaning.py`. It preserves observed zero flow, leaves missing occupancy/speed missing, and serializes missing values as `null`. It only uses a junction solver when given a topology file marked verified and with a cited source; the supplied `distance.csv` is deliberately not treated as road topology. The live path currently requires a complete 269-sensor tick; incomplete ticks are reported and held out of prediction.
 
-See [docs/upgrade-status.md](docs/upgrade-status.md) for current data and deployment blockers. The dashboard has a geographic map that joins coordinates by `sensor_id`; this workspace currently has 248 automated LargeST candidates for 307 PEMS04 sensors, so 59 nodes are intentionally unmapped. These temporal matches still need review before operational use. Coordinates and LargeST assets are ignored by Git and must be supplied or generated on a clean machine.
+See [docs/upgrade-status.md](docs/upgrade-status.md) for the wider project status. The dashboard filters the geographic crosswalk to the 269 active source sensors; coordinate candidates remain separate from the station mapping and should be treated as provisional. Coordinate and LargeST assets are ignored by Git and must be supplied or generated on a clean machine.
 
 ### Build the PEMS04-to-LargeST coordinate crosswalk
 
@@ -138,21 +156,23 @@ py -3 -m venv .venv-map
 .\.venv-map\Scripts\python.exe scripts/build_pems04_crosswalk.py
 ```
 
-The script aligns 2018 timestamps and compares each PEMS04 flow series with District 4 LargeST stations. It writes high-confidence, unique candidates only to `data/geo/sensor_coordinates.csv`, plus a complete candidate report. It does not use tensor row order or nearest-coordinate guesses. In this workspace it mapped 248/307 sensors; 59 remain unresolved. Review the confidence report and run `python scripts/check_inputs.py --coordinates data/geo/sensor_coordinates.csv`. The dashboard uses these points as provisional candidates until the mapping is independently reviewed.
+The script aligns 2018 timestamps and compares each PEMS04 flow series with District 4 LargeST stations. It writes candidate coordinates to `data/geo/sensor_coordinates.csv`, plus a complete candidate report. It does not use tensor row order or nearest-coordinate guesses. Review the confidence report and run `python scripts/check_inputs.py --coordinates data/geo/sensor_coordinates.csv`. The live dashboard joins coordinates by source sensor ID and filters them to the active 269-sensor D04 model; coordinate matches remain candidates.
 
-The geographic map runs inside the existing API/dashboard and uses Leaflet plus OpenStreetMap tiles. It refreshes every three seconds and marks stale telemetry; exact duplicate coordinates are grouped at the original coordinate, without jitter. Select flow, occupancy, speed, or estimated density for marker colors. The horizon selector displays the active model's density forecast where available; the current serving model has only +15, +30, and +60 minute density forecasts. It does not forecast flow, occupancy, or speed. The current v1 stream has no missing/imputed/fallback provenance, so the popup reports that limitation. OpenStreetMap attribution is visible on the map; see its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). The LargeST repository labels the dataset license `other`; check the source dataset terms before redistribution.
+The geographic map runs inside the API/dashboard and uses Leaflet plus OpenStreetMap tiles. It refreshes every three seconds and marks feed data older than 15 minutes; exact duplicate coordinates are grouped at the original coordinate, without jitter. Select flow, occupancy, speed, or estimated density for marker colors. The horizon selector displays the active model's density forecast where available; the serving model has +15, +30, and +60 minute density forecasts. It does not forecast flow, occupancy, or speed. The original crawl TXT files retain lane-level fields; the predictor uses station-level flow, occupancy, and speed. OpenStreetMap attribution is visible on the map; see its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). The LargeST repository labels the dataset license `other`; check the source dataset terms before redistribution.
 
-To activate map changes in the Docker stack, rebuild/recreate the API after confirming the coordinate CSV is present:
+After updating the coordinate CSV, recreate the API container:
 
 ```powershell
 docker compose up --build -d --no-deps api
 ```
 
-This restarts the API container and briefly interrupts dashboard requests; it does not restart the independent PeMS crawler. The project changes are not active in an already-running API container until this step is performed.
+This restarts the API container and briefly interrupts dashboard requests; it does not restart the independent PeMS crawler.
 
 ## Run script guide
 
 Run these commands from the repository root with `.venv` activated.
+The separate 269-sensor D04 subset workflow and its historical validation metrics
+are documented in [docs/d04-269-subset-model.md](docs/d04-269-subset-model.md).
 
 | Command | Purpose |
 |---|---|
@@ -183,7 +203,7 @@ docker compose up --build -d
 python scripts/verify_stack.py --wait-seconds 240 --require-events
 ```
 
-Open [http://localhost:8000](http://localhost:8000) for the dashboard. It replays historical PEMS04 data, not current roadway telemetry. The Docker producer loops by default and resumes from the latest step saved in PostgreSQL after a container restart. Use the dashboard's replay-pace slider to set the interval per five-minute data tick; a dashboard notification appears when playback wraps to the start of the dataset. Stop replay with `docker compose stop producer`.
+Open [http://localhost:8000](http://localhost:8000) for the D04 live dashboard. The historical producer is disabled in the default Compose profile so its 307-sensor messages cannot mix with the 269-sensor live stream. Stop live ingestion with `docker compose stop ingest`.
 
 Run the exploration notebook:
 

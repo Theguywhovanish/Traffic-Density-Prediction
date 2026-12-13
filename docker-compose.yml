@@ -7,12 +7,16 @@ x-app: &app
     dockerfile: stack/Dockerfile.app
   environment:
     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    KAFKA_TOPIC: pems04.sensor_ticks
+    KAFKA_TOPIC: pems04.d04_live_ticks
+    EXPECTED_SENSORS: "269"
+    SENSOR_MAPPING_PATH: /app/data/geo/d04_269_sensor_mapping.csv
+    BRIDGE_GROUP_ID: pems04-d04-live-spark-bridge-v1
+    PREDICTOR_GROUP_ID: pems04-d04-live-predictor-v1
     DATABASE_URL: postgresql://traffic:traffic_demo@postgres:5432/traffic
-    DISTANCE_PATH: /app/data/raw/distance.csv
+    DISTANCE_PATH: /app/data/processed/d04_sensor_subset_269/distance_d04_subset.csv
     COORDINATES_PATH: /app/data/geo/sensor_coordinates.csv
     DATA_PATH: /app/data/raw/pems04.npz
-    MODEL_PATH: /app/artifacts/model.joblib
+    MODEL_PATH: /app/artifacts/d04_269/stid/stid_hybrid.npz
     SHARED_DIR: /shared
     REPLAY_DELAY: ${REPLAY_DELAY:-2}
     PYTHONUNBUFFERED: "1"
@@ -76,6 +80,8 @@ services:
     volumes:
       - ./data/raw:/app/data/raw:ro
       - shared:/shared
+    environment:
+      DISTANCE_PATH: /app/data/raw/distance.csv
     restart: "no"
 
   spark-batch:
@@ -99,6 +105,54 @@ services:
     <<: *app
     command: ["python", "-m", "traffic_density.deploy", "bridge"]
     volumes:
+      - shared:/shared
+    depends_on:
+      kafka:
+        condition: service_started
+
+  ingest:
+    <<: *app
+    command: ["python", "-m", "traffic_density.deploy", "ingest"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: pems04.d04_live_ticks
+      EXPECTED_SENSORS: "269"
+      CRAWL_DIR: /app/data/raw/pems_realtime/D04
+      SENSOR_MAPPING_PATH: /app/data/geo/d04_269_sensor_mapping.csv
+      INGEST_STATE_PATH: /shared/pems_ingest_state.json
+      INGEST_STATUS_PATH: /shared/pems_ingest_status.json
+      INGEST_BOOTSTRAP_TICKS: "13"
+      INGEST_POLL_SECONDS: "15"
+    volumes:
+      - ./data/raw/pems_realtime/D04:/app/data/raw/pems_realtime/D04:ro
+      - ./data/geo/d04_269_sensor_mapping.csv:/app/data/geo/d04_269_sensor_mapping.csv:ro
+      - shared:/shared
+    depends_on:
+      kafka:
+        condition: service_started
+
+  # Explicitly opt into the disconnected 307-sensor historical Kafka producer.
+  producer:
+    <<: *app
+    profiles: ["historical-replay"]
+    command: ["python", "-m", "traffic_density.deploy", "producer"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: pems04.historical_replay_ticks
+      DATABASE_URL: postgresql://traffic:traffic_demo@postgres:5432/traffic
+      DATA_PATH: /app/data/raw/pems04.npz
+      DISTANCE_PATH: /app/data/raw/distance.csv
+      EXPECTED_SENSORS: "307"
+      SHARED_DIR: /shared
+      REPLAY_TICKS: ${REPLAY_TICKS:-60}
+      REPLAY_DELAY: ${REPLAY_DELAY:-2}
+      REPLAY_LOOP: ${REPLAY_LOOP:-true}
+      REPLAY_START_STEP: ${REPLAY_START_STEP:-auto}
+      SCENARIO_TICK: ${SCENARIO_TICK:--1}
+      SCENARIO_DURATION: ${SCENARIO_DURATION:-6}
+      SCENARIO_SENSORS: ${SCENARIO_SENSORS:-0,100,200}
+    volumes:
+      - ./data/raw:/app/data/raw:ro
       - shared:/shared
     depends_on:
       kafka:
@@ -129,6 +183,8 @@ services:
     command: ["python", "-m", "traffic_density.deploy", "predictor"]
     volumes:
       - ./data/raw:/app/data/raw:ro
+      - ./data/processed/d04_sensor_subset_269:/app/data/processed/d04_sensor_subset_269:ro
+      - ./artifacts/d04_269:/app/artifacts/d04_269:ro
     depends_on:
       kafka:
         condition: service_started
@@ -144,43 +200,11 @@ services:
       - shared:/shared
       - ./data/raw:/app/data/raw:ro
       - ./data/geo:/app/data/geo:ro
+      - ./data/processed/d04_sensor_subset_269:/app/data/processed/d04_sensor_subset_269:ro
       - ./stack/dashboard.html:/app/stack/dashboard.html:ro
     depends_on:
       postgres:
         condition: service_healthy
-
-  producer:
-    <<: *app
-    command: ["python", "-m", "traffic_density.deploy", "producer"]
-    environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      KAFKA_TOPIC: pems04.sensor_ticks
-      DATABASE_URL: postgresql://traffic:traffic_demo@postgres:5432/traffic
-      DATA_PATH: /app/data/raw/pems04.npz
-      DISTANCE_PATH: /app/data/raw/distance.csv
-      SHARED_DIR: /shared
-      REPLAY_TICKS: ${REPLAY_TICKS:-60}
-      REPLAY_DELAY: ${REPLAY_DELAY:-2}
-      REPLAY_LOOP: ${REPLAY_LOOP:-true}
-      REPLAY_START_STEP: ${REPLAY_START_STEP:-auto}
-      SCENARIO_TICK: ${SCENARIO_TICK:--1}
-      SCENARIO_DURATION: ${SCENARIO_DURATION:-6}
-      SCENARIO_SENSORS: ${SCENARIO_SENSORS:-0,100,200}
-    volumes:
-      - ./data/raw:/app/data/raw:ro
-      - shared:/shared
-    depends_on:
-      kafka:
-        condition: service_started
-      bridge:
-        condition: service_started
-      predictor:
-        condition: service_started
-      spark-speed:
-        condition: service_started
-      postgres:
-        condition: service_healthy
-    restart: on-failure
 
 volumes:
   kafka_data:

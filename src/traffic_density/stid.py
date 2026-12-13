@@ -19,7 +19,6 @@ from .pipeline import chronological_boundaries
 
 HORIZONS = tuple(range(1, 13))
 CHANNELS = ("flow", "occupancy", "speed")
-SENSOR_ORDER = tuple(range(307))
 
 
 def target_calendar(num_steps: int) -> np.ndarray:
@@ -152,8 +151,8 @@ def train_and_benchmark(data_path: str | Path, graph_path: str | Path,
     torch.manual_seed(seed)
     torch.set_num_threads(max(1, torch_threads))
     data = load_pems04(data_path, graph_path)
-    if data.sensors != 307:
-        raise ValueError(f"STID checkpoint contract requires 307 sensors; got {data.sensors}")
+    if data.sensors < 1:
+        raise ValueError("STID checkpoint requires at least one sensor")
     train_end, val_end = chronological_boundaries(data.steps)
     train_candidates = _valid_origins(0, train_end)
     rng = np.random.default_rng(seed)
@@ -244,15 +243,17 @@ def train_and_benchmark(data_path: str | Path, graph_path: str | Path,
     model.load_state_dict(best_state)
     model.eval()
     test_rows, latencies = _aggregate_metrics(model, data, test_origins, mean_t, scale_t, calendar)
-    latency = {"scope": "model forward for all 307 sensors x 12 horizons; excludes feature construction, load, DB, Kafka",
+    latency = {"scope": f"model forward for all {data.sensors} sensors x 12 horizons; excludes feature construction, load, DB, Kafka",
                "mean_ms": float(np.mean(latencies)), "p95_ms": float(np.percentile(latencies, 95)),
                "calls": len(latencies)}
     metadata = {
-        "model": "STID-lite shared MLP", "dataset": "PEMS04", "dataset_shape": list(data.raw.shape),
+        "model": "STID-lite shared MLP",
+        "dataset": "PEMS04" if data.sensors == 307 else f"PEMS04_D04_{data.sensors}",
+        "dataset_shape": list(data.raw.shape),
         "feature_names": list(FEATURE_NAMES), "lookback_steps": LOOKBACK,
         "horizons_steps": list(HORIZONS), "horizons_minutes": [h * 5 for h in HORIZONS],
         "channel_order": list(CHANNELS), "output_layout": "[sensor_id, horizon_5_to_60_by_5, channel_flow_occupancy_speed]",
-        "sensor_order": list(SENSOR_ORDER), "split": {"train": [0, train_end],
+        "sensor_order": list(range(data.sensors)), "split": {"train": [0, train_end],
             "validation": [train_end, val_end], "test": [val_end, data.steps]},
         "train_origins_used": len(train_origins), "validation_origins_for_early_stopping": len(val_origins),
         "test_origins_scored": len(test_origins), "seed": seed, "best_epoch": best_epoch,
@@ -278,7 +279,7 @@ def train_and_benchmark(data_path: str | Path, graph_path: str | Path,
              f"Train origins: {len(train_origins)}; validation origins: {len(val_origins)}; "
              f"test origins scored: {len(test_origins)} (all valid test ticks).", "",
              f"Forward latency mean/p95: {latency['mean_ms']:.3f}/{latency['p95_ms']:.3f} ms "
-             "for 307 sensors × 12 horizons; excludes feature construction and serving overhead.", "",
+             f"for {data.sensors} sensors × 12 horizons; excludes feature construction and serving overhead.", "",
              "| Metric | Horizon | MAE | RMSE | WAPE | nMAE | R² | Persistence MAE |",
              "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for row in test_rows:
