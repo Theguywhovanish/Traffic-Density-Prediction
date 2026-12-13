@@ -8,6 +8,7 @@ artifacts/*.json
 data/raw/*.zip
 data/raw/pems_realtime/
 data/pems_crawler.sqlite3
+data/pems_ingest_state.sqlite3
 data/geo/large_st/
 data/geo/pems04_large_st_match_candidates.csv
 data/geo/crosswalk_match_report.json

@@ -103,6 +103,25 @@ python scripts/crawl_pems.py --districts 3,4,5
 
 The crawler follows only `Recent files` links whose landing-page row is labeled `5-minute aggregate`. It ignores the changing `5minagg_latest.txt` alias, retries unsuccessful files on later cycles, records successful URLs and SHA-256 checksums in SQLite, and rejects empty files or responses that do not look like PeMS TXT data. If PeMS changes the page or file format, the cycle logs an error and does not treat the feed as empty. Inspection details are in [docs/site-inspection.md](docs/site-inspection.md).
 
+## Ingest downloaded PeMS TXT files into Kafka
+
+The optional `pems-txt-ingest` service reads only rows marked `success` in the crawler SQLite database and the matching archived TXT files. Both crawler inputs are mounted read-only. It verifies file size and SHA-256, validates that the filename and header timestamps agree, converts blank measurements to JSON `null`, and publishes one five-minute event with station-level readings. The crawler's database is never used for ingest checkpoints; those are kept in the separate `pems_ingest_state` Docker volume. Delivery is at-least-once if the process exits after Kafka acknowledges a message but before its checkpoint commits, so consumers can deduplicate by `source_key` and `source_sha256`.
+
+Preview and validate completed District 4 files locally without connecting to Kafka or writing ingest state:
+
+```powershell
+python -m traffic_density.pems_ingest --once --dry-run
+```
+
+Run the optional Docker service (the crawler must already have created its SQLite database and archive directory):
+
+```powershell
+docker compose --profile pems-ingest up --build -d pems-txt-ingest
+docker compose logs -f pems-txt-ingest
+```
+
+It polls every 30 seconds by default and publishes to `pems.d04.station_ticks`. Stop only the ingest service with `docker compose stop pems-txt-ingest`; this does not stop the crawler. The event retains PeMS `station_id` and nullable flow, occupancy, and speed values; any extra source columns are preserved as strings because their meanings have not been verified. The current replay predictor consumes a different topic and requires a complete 307-sensor PEMS04 tick, so this station-level Kafka feed is not yet connected to real-time predictions.
+
 ## Input validation and optional STID-lite benchmark
 
 Check the local training inputs before training:
@@ -126,7 +145,7 @@ Training and scoring the full test span can use substantial CPU and memory. Run 
 
 The causal cleaner module is `src/traffic_density/cleaning.py`. It preserves observed zero flow, leaves missing occupancy/speed missing, and serializes missing values as `null`. It only uses a junction solver when given a topology file marked verified and with a cited source; the supplied `distance.csv` is deliberately not treated as road topology. Current deployment events are complete replay ticks, so the cleaner and STID model are not switched into the serving path by default.
 
-See [docs/upgrade-status.md](docs/upgrade-status.md) for current data and deployment blockers. The dashboard has a geographic map that joins coordinates by `sensor_id`; this workspace currently has 248 automated LargeST candidates for 307 PEMS04 sensors, so 59 nodes are intentionally unmapped. These temporal matches still need review before operational use. Coordinates and LargeST assets are ignored by Git and must be supplied or generated on a clean machine.
+See [docs/upgrade-status.md](docs/upgrade-status.md) for current data and deployment blockers. The dashboard has a geographic map that joins coordinates by `sensor_id`; this workspace now has 307 LargeST station candidates. The original 248 high-correlation mappings are preserved, and the remaining 59 were provisionally assigned without confidence thresholds. Review the forced matches before operational use. Coordinates and LargeST assets are ignored by Git and must be supplied or generated on a clean machine.
 
 ### Build the PEMS04-to-LargeST coordinate crosswalk
 
@@ -135,10 +154,13 @@ Place the downloaded files at `data/geo/large_st/sensors.zip` and `data/geo/larg
 ```powershell
 py -3 -m venv .venv-map
 .\.venv-map\Scripts\python.exe -m pip install -r requirements-map.txt
+# On a clean setup, first create the original thresholded crosswalk:
 .\.venv-map\Scripts\python.exe scripts/build_pems04_crosswalk.py
+# Preserve those accepted pairs and provisionally fill the remaining 59:
+.\.venv-map\Scripts\python.exe scripts/build_pems04_crosswalk.py --fill-unmatched
 ```
 
-The script aligns 2018 timestamps and compares each PEMS04 flow series with District 4 LargeST stations. It writes high-confidence, unique candidates only to `data/geo/sensor_coordinates.csv`, plus a complete candidate report. It does not use tensor row order or nearest-coordinate guesses. In this workspace it mapped 248/307 sensors; 59 remain unresolved. Review the confidence report and run `python scripts/check_inputs.py --coordinates data/geo/sensor_coordinates.csv`. The dashboard uses these points as provisional candidates until the mapping is independently reviewed.
+The script aligns 2018 timestamps and compares each PEMS04 flow series with District 4 LargeST stations. Its default mode writes high-confidence, unique candidates. `--fill-unmatched` requires the existing `sensor_coordinates.csv`, preserves its 248 sensor-to-station pairs, then assigns the remaining 59 sensors one-to-one to unused station IDs by maximizing total Pearson correlation, without confidence thresholds. The assignment avoids duplicate station IDs; when sensors compete for a station, some receive their next-best unused candidate. It does not use tensor row order or nearest-coordinate guesses. In the current results, forced correlations range from 0.7921 to 1.0000; 19 are below the former 0.995 threshold. Review `crosswalk_match_report.json` and `pems04_large_st_match_candidates.csv`, then run `python scripts/check_inputs.py --coordinates data/geo/sensor_coordinates.csv`. The dashboard uses these as provisional candidates until independently reviewed. The mapping CSVs are ignored by Git, so copy or generate them separately when setting up a clean clone.
 
 The geographic map runs inside the existing API/dashboard and uses Leaflet plus OpenStreetMap tiles. It refreshes every three seconds and marks stale telemetry; exact duplicate coordinates are grouped at the original coordinate, without jitter. Select flow, occupancy, speed, or estimated density for marker colors. The horizon selector displays the active model's density forecast where available; the current serving model has only +15, +30, and +60 minute density forecasts. It does not forecast flow, occupancy, or speed. The current v1 stream has no missing/imputed/fallback provenance, so the popup reports that limitation. OpenStreetMap attribution is visible on the map; see its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). The LargeST repository labels the dataset license `other`; check the source dataset terms before redistribution.
 

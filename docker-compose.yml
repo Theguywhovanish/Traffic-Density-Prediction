@@ -182,7 +182,29 @@ services:
         condition: service_healthy
     restart: on-failure
 
+  pems-txt-ingest:
+    <<: *app
+    profiles: ["pems-ingest"]
+    command: ["python", "-m", "traffic_density.pems_ingest"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PEMS_CRAWLER_DB: /pems/crawler.sqlite3
+      PEMS_CRAWLER_ROOT: /pems/realtime
+      PEMS_INGEST_STATE_DB: /state/pems_ingest_state.sqlite3
+      PEMS_INGEST_DISTRICT: "4"
+      PEMS_INGEST_POLL_SECONDS: "30"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./data/raw/pems_realtime:/pems/realtime:ro
+      - ./data/pems_crawler.sqlite3:/pems/crawler.sqlite3:ro
+      - pems_ingest_state:/state
+    depends_on:
+      kafka:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   kafka_data:
   pg_data:
   shared:
+  pems_ingest_state:
