@@ -1,0 +1,77 @@
+# Apply after docker-compose.p0.yml. Do not reuse the bridge checkpoint for Kafka.
+services:
+  bridge:
+    profiles: ["legacy-bridge"]
+
+  spark-worker-1:
+    volumes:
+      - shared:/shared
+  spark-worker-2:
+    volumes:
+      - shared:/shared
+
+  spark-batch:
+    hostname: spark-batch
+    environment:
+      SPARK_LOCAL_IP: !reset null
+    command:
+      - --master
+      - spark://spark-master:7077
+      - --executor-memory
+      - 896m
+      - --conf
+      - spark.driver.host=spark-batch
+      - --conf
+      - spark.cores.max=2
+      - /app/stack/spark_batch.py
+    depends_on:
+      spark-features:
+        condition: service_completed_successfully
+
+  spark-speed:
+    hostname: spark-speed
+    command:
+      - --master
+      - spark://spark-master:7077
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9
+      - --executor-memory
+      - 896m
+      - --conf
+      - spark.jars.ivy=/ivy
+      - --conf
+      - spark.driver.host=spark-speed
+      - --conf
+      - spark.cores.max=2
+      - --conf
+      - spark.hadoop.dfs.replication=2
+      - --conf
+      - spark.hadoop.dfs.client.use.datanode.hostname=true
+      - /app/stack/spark_kafka.py
+    environment: !override
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: pems04.d04_live_ticks
+      SENSOR_MAPPING_PATH: /app/geo/d04_269_sensor_mapping.csv
+      SPEED_OUTPUT: /shared/kafka_speed_v1
+      SPEED_CHECKPOINT: hdfs://namenode:8020/traffic/d04/checkpoints/kafka-speed-v1
+      WATERMARK_DELAY: "15 minutes"
+    volumes:
+      - ./data/geo:/app/geo:ro
+      - spark_ivy:/ivy
+    depends_on: !override
+      kafka:
+        condition: service_started
+      namenode:
+        condition: service_healthy
+      spark-batch:
+        condition: service_completed_successfully
+
+  api:
+    environment:
+      SPEED_OUTPUT: /shared/kafka_speed_v1
+  analytics:
+    environment:
+      SPEED_OUTPUT: /shared/kafka_speed_v1
+
+volumes:
+  spark_ivy:

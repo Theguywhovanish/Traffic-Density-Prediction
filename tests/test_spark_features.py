@@ -31,7 +31,7 @@ class SparkParity(unittest.TestCase):
         data = load_pems04(raw, graph)
         with tempfile.TemporaryDirectory() as folder:
             history = Path(folder) / "history.csv"
-            export_batch_csv(raw, graph, history, max_steps=16)
+            export_batch_csv(raw, graph, history, max_steps=28)
             readings = spark.read.schema(READINGS).option("header", True).csv(history.as_posix())
             edges = ",".join(f"({i},{i},'test',{slot},{int(n)})"
                              for i, row in enumerate(data.neighbors) for slot, n in enumerate(row))
@@ -40,11 +40,13 @@ class SparkParity(unittest.TestCase):
             features = build_features(readings, neighbors)
             self.assertEqual(tuple(features.columns[-26:]), FEATURE_NAMES)
             results = features.orderBy("step", "sensor_id").collect()
-            self.assertEqual(len(results), 4 * data.sensors)
+            self.assertEqual(len(results), 16 * data.sensors)
             actual = np.array([row[-26:] for row in results])
-            expected = np.vstack([feature_matrix(data, t) for t in range(12, 16)])
+            expected = np.vstack([feature_matrix(data, t) for t in range(12, 28)])
             np.testing.assert_allclose(actual, expected, rtol=2e-5, atol=2e-5)
-            self.assertEqual(build_features(readings.where("step != 7"), neighbors).count(), 0)
+            gapped = build_features(readings.where("step != 7"), neighbors)
+            self.assertEqual([r.step for r in gapped.select("step").distinct().orderBy("step").collect()],
+                             list(range(20, 28)))
 
             directory = Path(folder)
             mapping = directory / "mapping.csv"
@@ -57,7 +59,16 @@ class SparkParity(unittest.TestCase):
                      .csv((directory / "neighbors.csv").as_posix()))
             table = build_features(readings, edges).cache()
             rows = table.orderBy("step", "sensor_id").collect()
-            expected = np.vstack([feature_matrix(subset, t) for t in range(12, 16)])
+            expected = np.vstack([feature_matrix(subset, t) for t in range(12, 28)])
             np.testing.assert_allclose([r[-26:] for r in rows], expected, rtol=2e-5, atol=2e-5)
-            self.assertEqual(profile_rows(table).count(), 269)
+            profiles = profile_rows(table).orderBy("sensor_id").collect()
+            self.assertEqual(len(profiles), 269)
+            density = subset.density[12:28].astype(np.float64)
+            for lag in (3, 6, 12):
+                expected = np.abs(density[lag:] - density[:-lag]).mean(axis=0)
+                np.testing.assert_allclose([p[f"mae_{lag * 5}m"] for p in profiles],
+                                           expected, atol=2e-5)
+            for p in profiles:
+                self.assertEqual(p.worst_horizon_min,
+                                 max((15, 30, 60), key=lambda m: p[f"mae_{m}m"]))
             table.unpersist()

@@ -78,6 +78,20 @@ class P0Tests(unittest.TestCase):
             self.assertEqual(pems_crawler.main(args), 0)
             self.assertIsNone(json.loads(status.read_text())["last_error"])
 
+    def test_direct_kafka_has_independent_checkpoint(self):
+        db = SimpleNamespace(manifests=Collection(), sensor_profiles=Collection(),
+                             network_ticks=Collection())
+        db.manifests.docs["stream"] = {"filename": "batch_00005000.json"}
+        output = self.shared / "kafka_speed_v1"
+        output.mkdir()
+        name = "batch_000000000001.json"
+        (output / name).write_text(json.dumps({"rows": [{"step": 100, "sensor_count": 269}]}))
+        with patch.dict("os.environ", SPEED_OUTPUT=str(output)):
+            analytics.sync(db, self.shared)
+        self.assertIn(100, db.network_ticks.docs)
+        self.assertEqual(db.manifests.docs["stream:kafka_speed_v1"]["filename"], name)
+        self.assertEqual(db.manifests.docs["stream"]["filename"], "batch_00005000.json")
+
     def test_local_database_history_idempotence_and_verification(self):
         path = self.shared / "test.db"
         local_db.initialize(path, ROOT / "stack/sql/001_schema.sql")

@@ -127,6 +127,17 @@ docker compose -f docker-compose.yml -f docker-compose.p0.yml --profile crawl up
 python scripts/verify_p0.py
 ```
 
+### P1 direct Kafka streaming
+
+Use the P1 overlay to run the seasonal batch job and the direct Kafka stream on the same two-worker Spark cluster as the feature job. This deployment needs Docker Compose 2.24.4 or later and Maven access on the first launch for the Spark Kafka connector. The [deployment guide](docs/distributed-analytics.md#p1-direct-kafka-stream) describes the watermark, checkpoint and recovery tests.
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.p0.yml -f docker-compose.p1.yml --profile crawl up --build -d
+python scripts/verify_p0.py --p1 --wait-seconds 900
+```
+
+Omit `--profile crawl` if a host crawler is already running. If switching from a running P0 deployment, first stop the old bridge and speed job with `docker compose -f docker-compose.yml -f docker-compose.p0.yml stop bridge spark-speed`. Keep the base Compose configuration for the bridge-backed deployment.
+
 ### Local live dashboard without Docker
 
 Install the base package, FastAPI, Uvicorn and tzdata. Run `python scripts/run_local_live.py` or add `--external-crawler` to watch files supplied by another crawler. This mode serves the same mapped STID model on loopback and stores observations in `data/processed/d04_local/serving.sqlite3`. It has no Kafka, Spark, HDFS or MongoDB services. It stays empty when the archive is empty and fetching PeMS fails. Use `--port 8001` if another dashboard occupies port 8000.

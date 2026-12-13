@@ -292,6 +292,10 @@ async function showProfile(sid){
     $('profile').textContent=p?
       'Spark training history · '+n(p.rows)+' readings · Mean density '+n(p.mean_density)+' veh/mi · Neighbor mean '+n(p.mean_neighbor_density)+' veh/mi':
       'Waiting for the Spark training profiles.';
+    if(p?.worst_horizon_min!=null){
+      $('profile').textContent+=' · Persistence MAE at +15 / +30 / +60 min (veh/mi) '+[p.mae_15m,p.mae_30m,p.mae_60m].map(v=>v==null?'—':n(v)).join(' / ')+
+        ' · Largest error at +'+p.worst_horizon_min+' min';
+    }
   }catch(error){
     if(request===profileRequest)$('profile').textContent='MongoDB training profiles unavailable.';
   }
@@ -308,6 +312,11 @@ async function refresh(){if(refreshing)return;refreshing=true;try{
   currentNetwork=net;if(geoResult.data)drawGeo(geoResult.data);else drawGeoUnavailable(geoResult.error);drawNetwork(net);updateFreshness(s);
   const sid=Number($('sensor').value||s.sensor_ids?.[0]||0);
   if(s.analytics_enabled)showProfile(sid);
+  if(s.spark_stream?.topic){
+    $('pipeline').textContent='Live 5-minute measurements · Kafka → STID predictor and Spark Structured Streaming';
+    const watermark=s.spark_stream.event_time?.watermark;
+    if(watermark)$('speed').textContent+=' · Event-time watermark '+watermark;
+  }
   if(s.runtime==='local'){
     $('pipeline').textContent='Live 5-minute measurements · PeMS files → local predictor → dashboard';
     $('database').textContent='Persisted in SQLite';

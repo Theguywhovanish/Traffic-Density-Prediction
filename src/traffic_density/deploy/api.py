@@ -18,6 +18,7 @@ from traffic_density.pems_ingest import load_sensor_mapping
 
 app = FastAPI(title="PeMS D04 Live Traffic Density", version="1.1.0")
 SHARED = Path(os.getenv("SHARED_DIR", "/shared"))
+SPEED_OUTPUT = Path(os.getenv("SPEED_OUTPUT", SHARED / "speed_output"))
 DASHBOARD = Path(os.getenv("DASHBOARD_PATH", "/app/stack/dashboard.html"))
 DISTANCE = Path(os.getenv("DISTANCE_PATH", "/app/data/raw/distance.csv"))
 COORDINATES = Path(os.getenv("COORDINATES_PATH", "/app/data/geo/sensor_coordinates.csv"))
@@ -38,7 +39,9 @@ def read_json(path: Path) -> dict:
 
 
 def latest_speed_snapshot() -> dict | None:
-    files = sorted((SHARED / "speed_output").glob("batch_*.json"))
+    if os.getenv("SPEED_OUTPUT"):
+        return read_json(SPEED_OUTPUT / "latest.json") or None
+    files = sorted(SPEED_OUTPUT.glob("batch_*.json"))
     if not files:
         return None
     content = json.loads(files[-1].read_text(encoding="utf-8"))
@@ -171,6 +174,7 @@ def status():
         "forecasts": total, "verified_forecasts": verified,
         "batch_ready": (SHARED / "batch_output/seasonal/_SUCCESS").exists(),
         "spark_speed_latest": latest_speed_snapshot(),
+        "spark_stream": read_json(SPEED_OUTPUT / "progress.json"),
         "ingest_status": read_json(INGEST_STATUS),
     }
 

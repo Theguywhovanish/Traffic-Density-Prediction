@@ -50,12 +50,15 @@ def sync(db, shared, expected=269):
         active = db.manifests.find_one({"_id": "active"})
         if not active or active["run_id"] != payload["manifest"]["run_id"]:
             publish_profiles(db, payload, expected)
-    state = db.manifests.find_one({"_id": "stream"}) or {}
-    for path in sorted((shared / "speed_output").glob("batch_*.json")):
+    output = Path(os.getenv("SPEED_OUTPUT", shared / "speed_output"))
+    # The bridge and native Kafka queries have independent Spark batch sequences.
+    key = "stream" if output == shared / "speed_output" else f"stream:{output.name}"
+    state = db.manifests.find_one({"_id": key}) or {}
+    for path in sorted(output.glob("batch_*.json")):
         if path.name <= state.get("filename", ""):
             continue
         publish_batch(db, json.loads(path.read_text(encoding="utf-8")), expected)
-        db.manifests.replace_one({"_id": "stream"}, {"filename": path.name}, upsert=True)
+        db.manifests.replace_one({"_id": key}, {"filename": path.name}, upsert=True)
 
 
 def read_analytics(db, sensor_id):

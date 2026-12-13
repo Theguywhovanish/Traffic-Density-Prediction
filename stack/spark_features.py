@@ -1,4 +1,4 @@
-"""Build the D04 training feature table using Spark SQL expressions only."""
+"""Build causal D04 features and separate historical persistence error profiles."""
 
 import json
 import math
@@ -21,7 +21,8 @@ def build_features(readings, graph):
                  .groupBy("sensor_id", "station_id", "mapping_evidence", "step")
                  .agg(F.avg("density").alias("neighbors_density"), F.count("density").alias("slots"))
                  .where("slots = 4"))
-    joined = readings.join(neighbors, ["sensor_id", "step"])
+    # Both sides have one row per active sensor per tick. Only the graph is small.
+    joined = readings.hint("merge").join(neighbors.hint("merge"), ["sensor_id", "step"])
     ordered = Window.partitionBy("sensor_id").orderBy("step")
     hour = ordered.rowsBetween(-11, 0)
     features = {}
@@ -46,12 +47,36 @@ def build_features(readings, graph):
             .where("first_step = step - 12").drop("first_step"))
 
 
+def persistence_profiles(features):
+    """Score holding density constant, only where the exact future target exists."""
+    ordered = Window.partitionBy("sensor_id").orderBy("step")
+    offsets = {"mae_15m": 3, "mae_30m": 6, "mae_60m": 12}
+    errors = features.select(
+        "sensor_id",
+        *(F.when(F.lead("step", lag).over(ordered) == F.col("step") + lag,
+                 F.abs(F.lead("density_t", lag).over(ordered) - F.col("density_t")))
+          .alias(name) for name, lag in offsets.items()))
+    long = errors.unpivot("sensor_id", list(offsets), "horizon", "absolute_error")
+    scores = (long.groupBy("sensor_id").pivot("horizon", list(offsets))
+              .agg(F.avg("absolute_error")))
+
+    # Run Python only on the compact per-sensor result, never on individual ticks.
+    @F.udf("int")
+    def worst_horizon(*values):
+        valid = [(value, -minutes) for value, minutes in zip(values, (15, 30, 60))
+                 if value is not None and math.isfinite(value)]
+        return -max(valid)[1] if valid else None
+
+    return scores.withColumn("worst_horizon_min", worst_horizon(*offsets))
+
+
 def profile_rows(features):
-    return (features.groupBy("sensor_id", "station_id", "mapping_evidence")
+    summary = (features.groupBy("sensor_id", "station_id", "mapping_evidence")
             .agg(F.count("*").alias("rows"), F.min("step").alias("first_step"),
                  F.max("step").alias("last_step"), F.avg("density_t").alias("mean_density"),
                  F.avg("speed_t").alias("mean_speed"),
                  F.avg("neighbors_density_t").alias("mean_neighbor_density")))
+    return summary.join(F.broadcast(persistence_profiles(features)), "sensor_id", "left")
 
 
 def run(spark, root, history, edges, report, expected_sensors=269):
@@ -86,7 +111,10 @@ def run(spark, root, history, edges, report, expected_sensors=269):
         history_df.unpersist()
     # Publish only after reading the distributed result back and checking coverage.
     saved = spark.read.parquet(root + "/features")
-    profiles = [row.asDict() for row in profile_rows(saved).collect()]
+    # Keep all lead-based metrics out of the table used for training.
+    profile_table = profile_rows(saved)
+    profile_table.explain()
+    profiles = [row.asDict() for row in profile_table.collect()]
     if len(profiles) != expected_sensors or any(p["rows"] != steps - 12 for p in profiles):
         raise ValueError("Incomplete Spark feature output")
     manifest = {"dataset": "PEMS04_D04", "split": "train", "storage": root, "run_id": run_id,
