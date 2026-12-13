@@ -76,6 +76,24 @@ class CausalCleanerTests(unittest.TestCase):
 
 
 class GeographicCrosswalkTests(unittest.TestCase):
+    def test_estimates_are_separate_from_station_matches(self):
+        import tempfile
+        from pathlib import Path
+        from traffic_density.deploy.geography import coordinate_summary, load_sensor_coordinates
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "locations.csv"
+            header = "sensor_id,latitude,longitude,station_id,location_method,candidate_count\n"
+            path.write_text(header + "0,37,-122,400031,exact_flow,1\n1,38,-122,,estimated,3\n")
+            rows = load_sensor_coordinates(path, 2)
+            self.assertNotIn("station_id", rows[1])
+            summary = coordinate_summary(rows, 2)
+            self.assertEqual(summary["estimated_locations"], 1)
+            self.assertEqual(summary["unique_flow_matches"], 1)
+            path.write_text(header + "0,37,-122,400031,estimated,3\n")
+            with self.assertRaisesRegex(ValueError, "station ID"):
+                load_sensor_coordinates(path, 2)
+
     def test_loads_coordinates_by_sensor_id_and_counts_exact_overlaps(self):
         import tempfile
         from pathlib import Path

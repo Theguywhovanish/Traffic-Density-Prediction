@@ -38,6 +38,14 @@ def load_sensor_coordinates(path: str | Path, sensor_count: int = 307) -> list[d
                 "latitude": latitude,
                 "longitude": longitude,
             }
+            if row.get("location_method"):
+                method = row["location_method"]
+                if method not in ("exact_flow", "estimated"):
+                    raise ValueError(f"unknown location method on row {line}")
+                if method == "estimated" and row.get("station_id"):
+                    raise ValueError("estimated locations must not assert a station ID")
+                item["location_method"] = method
+                item["candidate_count"] = int(row["candidate_count"])
             for name in ("station_id", "match_correlation", "runner_up_correlation", "margin"):
                 if row.get(name):
                     item[name] = int(row[name]) if name == "station_id" else float(row[name])
@@ -52,6 +60,8 @@ def coordinate_summary(coordinates: list[dict], sensor_count: int = 307) -> dict
     return {
         "total_sensors": sensor_count,
         "mapped_sensors": len(coordinates),
+        "estimated_locations": sum(c.get("location_method") == "estimated" for c in coordinates),
+        "unique_flow_matches": sum(c.get("location_method") == "exact_flow" for c in coordinates),
         "unique_coordinates": len(locations),
         "duplicate_coordinate_groups": duplicate_groups,
         "duplicate_coordinate_excess_sensors": len(coordinates) - len(locations),

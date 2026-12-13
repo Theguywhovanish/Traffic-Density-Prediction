@@ -74,13 +74,14 @@ if (Test-Path data/geo/sensor_coordinates.csv) {
 kubectl create configmap traffic-static -n traffic @files
 ```
 
-Để bật bản đồ D04 khi chưa có bảng tọa độ, chạy ba lệnh dưới đây trước khi tạo ConfigMap. Giữ nguyên bảng tọa độ hiện có nếu đã dùng nguồn khác. Script cuối tạo lại `data/geo/sensor_coordinates.csv` từ các mã trạm ứng viên và chỉ giữ những vị trí trùng khớp giữa hai bản dữ liệu trạm. Các vị trí này chưa được xác minh thực địa.
+Để hiển thị cả 307 cảm biến D04, chạy hai lệnh dưới đây trước khi tạo ConfigMap. Lệnh thứ hai tạo lại `data/geo/sensor_coordinates.csv`. Hãy giữ riêng bảng tọa độ cũ nếu dùng nguồn khác.
 
 ```powershell
 python scripts/fetch_ramp_data.py
-python scripts/screen_ramps.py
 python scripts/build_d04_coordinates.py
 ```
+
+Trong dữ liệu tháng 1/2018, 285 cảm biến có chuỗi lưu lượng khớp duy nhất với một trạm trong 8.928 bước. Với 22 cảm biến có nhiều trạm trùng chuỗi, script ước tính vị trí theo tuyến, hướng và khoảng cách dọc tuyến từ các cảm biến lân cận. Tất cả các điểm dùng cùng kiểu hiển thị. Khi chọn một điểm ước tính, cửa sổ thông tin ghi rõ vị trí ước tính và không gán mã trạm. Chỉ dùng các vị trí này để minh họa. Không dùng chúng làm bằng chứng về kết nối giao thông hay ràng buộc bảo toàn lưu lượng.
 
 Tạo Secret demo cho PostgreSQL:
 
