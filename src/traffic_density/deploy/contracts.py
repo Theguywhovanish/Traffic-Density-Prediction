@@ -103,11 +103,20 @@ def tick_to_array(event: dict, expected_sensors: int = 307) -> np.ndarray:
     return data
 
 
+def synthetic_sensors(event: dict) -> set[int]:
+    """Share per-sensor repair flags across the database and streaming output."""
+    repaired = {row["sensor_id"] for row in event.get("imputation_provenance", [])}
+    if not repaired and event.get("scenario"):
+        return {row["sensor_id"] for row in event["observations"]}
+    return repaired
+
+
 def rows_for_spark(event: dict, data: np.ndarray) -> list[dict]:
     density = estimate_density(data[:, 0], data[:, 2])
+    synthetic = synthetic_sensors(event)
     return [
         {"step": event["step"], "timestamp": event["timestamp"], "sensor_id": int(i),
          "flow": float(row[0]), "occupancy": float(row[1]), "speed": float(row[2]),
-         "density": float(density[i]), "synthetic": bool(event.get("scenario"))}
+         "density": float(density[i]), "synthetic": i in synthetic}
         for i, row in enumerate(data)
     ]

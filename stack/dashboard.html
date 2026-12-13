@@ -57,7 +57,7 @@ th{color:#adc3df;font-weight:600}.muted{color:var(--muted)}.ok{color:var(--mint)
 <label class="map-controls replay-control" for="replayDelay">Replay pace <input id="replayDelay" type="range" min="0.5" max="10" step="0.5" value="2"/><output id="replayDelayLabel">2.00s / tick</output></label>
 </div></div>
 <p id="replayControlStatus" class="sub" aria-live="polite">One data tick represents five simulated minutes.</p>
-<div id="geoMap" role="application" aria-label="Map of PEMS04 sensors with matched LargeST coordinates"></div>
+<div id="geoMap" role="application" aria-label="Map of PEMS04 sensors with candidate station coordinates"></div>
 <div class="geo-stats">
 <div class="geo-stat">PEMS04 sensors<strong id="geoTotal">307</strong></div>
 <div class="geo-stat">Coordinate candidates<strong id="geoMapped">—</strong></div>
@@ -66,11 +66,11 @@ th{color:#adc3df;font-weight:600}.muted{color:var(--muted)}.ok{color:var(--mint)
 <div class="geo-stat">Sensors without telemetry<strong id="geoNoTelemetry">—</strong></div>
 </div>
 <div class="map-footer"><span id="geoSummary" class="map-status">Loading coordinate candidates…</span><span class="legend"><span id="geoLegendLow">Low</span><span class="gradient"></span><span id="geoLegendHigh">High</span></span></div>
-<p id="geoMapFallback" class="note candidate">Coordinates are automated candidates from aligned LargeST 2018 flow series. Validate the crosswalk before operational use.</p>
-<p class="note">Map tiles © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Coordinates: <a href="https://huggingface.co/datasets/TorchSpatiotemporal/ProcessedDatasets/tree/main/large_st" target="_blank" rel="noopener">LargeST sensor metadata</a>, matched to PEMS04 by aligned flow series; the repository lists license “other” and retains underlying dataset terms. No road edges are drawn. Missing/imputed/fallback provenance is not recorded by the current v1 replay event.</p>
+<p id="geoMapFallback" class="note candidate">Coordinates are automated candidates from aligned historical flow series. Validate the crosswalk before operational use.</p>
+<p class="note">Map tiles © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Station coordinates are matched by sensor ID. Locations are candidates only. Road connectivity has not been verified.</p>
 </section>
 <section class="panel">
-<div class="panel-title"><div><h3>Sensor connection schematic · live replay</h3><p>Click a node to inspect its latest readings and forecasts.</p></div></div>
+<div class="panel-title"><div><h3>Sensor connection schematic · historical replay</h3><p>Click a node to inspect its latest readings and forecasts.</p></div></div>
 <p class="note">This schematic draws the supplied distance.csv sensor-neighbor graph for context only. Its edges are not verified roads or junctions.</p>
 <svg id="networkMap" viewBox="0 0 1000 560" role="img" aria-label="Schematic of PEMS04 sensor connections colored by latest readings">
 <g id="mapEdges"></g><g id="mapNodes"></g></svg>
@@ -92,7 +92,7 @@ th{color:#adc3df;font-weight:600}.muted{color:var(--muted)}.ok{color:var(--mint)
 const $=id=>document.getElementById(id);
 const n=v=>Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
 async function get(path){const r=await fetch(path);if(!r.ok)throw new Error(r.status);return r.json()}
-let positions=null, currentNetwork=null, currentGeo=null, geoMap=null, geoLayer=null, refreshing=false, loopCountSeen=null, toastTimer=null;
+let replayComplete=false, positions=null, currentNetwork=null, currentGeo=null, geoMap=null, geoLayer=null, refreshing=false, loopCountSeen=null, toastTimer=null;
 
 for(let horizon=5;horizon<=60;horizon+=5){const option=document.createElement('option');option.value=String(horizon);option.textContent=`+${horizon} min`;if(horizon===15)option.selected=true;$('mapHorizon').append(option)}
 function metricInfo(metric){return ({flow:{label:'Flow',unit:'vehicles / 5 min',max:900,high:'Higher flow'},occupancy:{label:'Occupancy',unit:'fraction',max:.8,high:'Higher occupancy'},speed:{label:'Speed',unit:'mph',max:85,high:'Slower speed'},density:{label:'Estimated density',unit:'vehicles / mile',max:180,high:'Higher density'}})[metric]}
@@ -123,12 +123,32 @@ function geoPopup(nodes){
     return `<hr><b>Sensor ${node.sensor_id}</b> · station ${escapeHTML(node.station_id??'unknown')}${escapeHTML(correlation)}<br>Lat/lon: ${Number(node.latitude).toFixed(6)}, ${Number(node.longitude).toFixed(6)}<br>${escapeHTML(info.label)}: ${value}<br>Observed at: ${escapeHTML(observedAt)}<br>${forecast}<br>Status: ${escapeHTML(quality)}${node.synthetic?' · synthetic scenario':''}`;
   }).join('')}</div>`;
 }
+function drawCoordinatePreview(nodes,metric){
+  // Use actual coordinates even when the external map library is unavailable.
+  const lat=nodes.map(n=>n.latitude),lon=nodes.map(n=>n.longitude);
+  const south=Math.min(...lat),north=Math.max(...lat),west=Math.min(...lon),east=Math.max(...lon);
+  const ratio=Math.cos((south+north)*Math.PI/360);
+  const scale=Math.min(950/Math.max(.001,(east-west)*ratio),450/Math.max(.001,north-south));
+  const markers=nodes.map(n=>{
+    const x=500+(n.longitude-(east+west)/2)*scale*ratio,y=245-(n.latitude-(north+south)/2)*scale;
+    return `<circle cx="${x}" cy="${y}" r="4.5" fill="${colorFor(n[metric],metric)}" stroke="#102033"><title>Sensor ${n.sensor_id} · ${n.latitude}, ${n.longitude}</title></circle>`;
+  });
+  $('geoMap').innerHTML=`<svg viewBox="0 0 1000 490" width="100%" height="100%" role="img" aria-label="Sensor positions by longitude and latitude">${markers.join('')}</svg>`;
+  $('geoMapFallback').textContent='Coordinate preview · street tiles unavailable. Hover over a sensor for its location.';
+}
 function drawGeo(data){
   currentGeo=data;const summary=data.summary;
   $('geoTotal').textContent=n(summary.total_sensors);$('geoMapped').textContent=n(summary.mapped_sensors);$('geoDuplicates').textContent=`${n(summary.duplicate_coordinate_excess_sensors)} (${n(summary.duplicate_coordinate_groups)} groups)`;$('geoMissing').textContent=n(summary.missing_coordinates);$('geoNoTelemetry').textContent=n(summary.sensors_without_telemetry);
   const metric=$('mapMetric').value,info=metricInfo(metric);$('geoLegendLow').textContent=metric==='speed'?'Fast':'Lower';$('geoLegendHigh').textContent=`${metric==='speed'?'Slow':info.high} (${info.unit})`;
-  $('geoMapFallback').textContent=`${summary.mapped_sensors}/${summary.total_sensors} sensors have automated LargeST coordinate candidates. The active deployed model forecasts density at +15, +30, and +60 minutes only; the selected +${data.forecast_capability.requested_horizon_min} minute forecast may be unavailable. Candidate matches need review before operational use.`;
-  if(!initGeoMap())return;
+  $('geoMapFallback').textContent=`${summary.mapped_sensors}/${summary.total_sensors} sensors have candidate station coordinates. The active deployed model forecasts density at +15, +30, and +60 minutes only; the selected +${data.forecast_capability.requested_horizon_min} minute forecast may be unavailable. Candidate matches need review before operational use.`;
+  $('geoMap').hidden=!data.nodes.length;
+  if(!data.nodes.length){$('geoSummary').textContent='No matching coordinates.';return}
+  if(!initGeoMap()){
+    drawCoordinatePreview(data.nodes,metric);
+    $('geoSummary').textContent=`${summary.mapped_sensors} candidate locations · ${data.event_time}`;
+    return;
+  }
+  geoMap.invalidateSize();
   geoLayer.clearLayers();const groups=new Map();
   for(const node of data.nodes){const key=`${node.latitude},${node.longitude}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(node)}
   const bounds=[];
@@ -140,6 +160,7 @@ function drawGeo(data){
   if(bounds.length&&!geoMap._pems04Fit){geoMap.fitBounds(bounds,{padding:[22,22],maxZoom:11});geoMap._pems04Fit=true}
   const event=data.event_time?new Date(data.event_time).toLocaleString():'waiting for first replay tick';
   $('geoSummary').textContent=`${summary.mapped_sensors} coordinate candidates · ${summary.mapped_sensors_with_telemetry} with telemetry · replay time ${event} · horizon +${data.forecast_capability.requested_horizon_min} min`;
+  if(replayComplete){$('geoSummary').classList.remove('stale');return}
   const received=Date.parse(data.last_received_at||'');const age=Number.isFinite(received)?Math.max(0,Math.round((Date.now()-received)/1000)):null;
   $('geoSummary').classList.toggle('stale',age===null||age>15);if(age!==null&&age>15)$('geoSummary').textContent+=` · stale, last receipt ${age}s ago`;
 }
@@ -148,6 +169,7 @@ function drawGeoUnavailable(message){
   $('geoSummary').textContent=`Geographic map unavailable: ${message}`;$('geoSummary').classList.add('stale');
   $('geoMapFallback').textContent='Supply or generate data/geo/sensor_coordinates.csv to enable the geographic map. The existing replay dashboard remains available.';
   if(geoLayer)geoLayer.clearLayers();
+  $('geoMap').hidden=true;
 }
 
 function makeLayout(nodes,edges){
@@ -163,7 +185,20 @@ function makeLayout(nodes,edges){
     }
     for(const [ai,bi] of links){const a=points[ai],b=points[bi],vx=b.x-a.x,vy=b.y-a.y,d=Math.max(1,Math.hypot(vx,vy)),force=d*d/k*.72,fx=vx/d*force,fy=vy/d*force;a.dx+=fx;a.dy+=fy;b.dx-=fx;b.dy-=fy}
     const temp=10*(1-turn/90);
-    for(const p of points){p.dx+=(W/2-p.x)*.012;p.dy+=(H/2-p.y)*.012;const d=Math.max(1,Math.hypot(p.dx,p.dy)),move=Math.min(d,temp);p.x=Math.max(16,Math.min(W-16,p.x+p.dx/d*move));p.y=Math.max(16,Math.min(H-16,p.y+p.dy/d*move))}
+    for(const p of points){p.dx+=(W/2-p.x)*.012;p.dy+=(H/2-p.y)*.012;const d=Math.max(1,Math.hypot(p.dx,p.dy)),move=Math.min(d,temp);p.x+=p.dx/d*move;p.y+=p.dy/d*move}
+  }
+  // Fit after relaxation so repulsion cannot pin whole rows to the boundary.
+  for(const [axis,size] of [['x',W],['y',H]]){
+    const values=points.map(p=>p[axis]),min=Math.min(...values),span=Math.max(...values)-min;
+    for(const p of points)p[axis]=span?24+(p[axis]-min)*(size-48)/span:size/2;
+  }
+  for(let pass=0;pass<16;pass++){
+    for(let i=0;i<count;i++)for(let j=i+1;j<count;j++){
+      const a=points[i],b=points[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+      if(d>=16)continue;
+      const x=d?dx*(16-d)/(2*d):8,y=d?dy*(16-d)/(2*d):0;
+      a.x-=x;a.y-=y;b.x+=x;b.y+=y;
+    }
   }
   return new Map(points.map(p=>[p.id,p]));
 }
@@ -187,6 +222,11 @@ function drawNetwork(data){
   $('mapSummary').textContent=`${data.nodes.length} sensors · tick ${data.step} · ${data.event_time||'awaiting timestamp'} · schematic positions`;
 }
 function updateFreshness(status){
+  if(replayComplete){
+    $('mapSummary').classList.remove('stale');
+    $('mapSummary').textContent+=' · replay complete';
+    return;
+  }
   const received=Date.parse(status.last_received_at||'');
   if(!Number.isFinite(received))return;
   const age=Math.max(0,Math.round((Date.now()-received)/1000));
@@ -224,6 +264,9 @@ async function refresh(){if(refreshing)return;refreshing=true;try{
   $('batch').className=s.batch_ready?'ok':'warn';
   $('speed').textContent=s.spark_speed_latest?`Tick ${s.spark_speed_latest.step} · ${n(s.spark_speed_latest.sensor_count)} sensors · mean density ${n(s.spark_speed_latest.mean_density)} veh/mi · mean speed ${n(s.spark_speed_latest.mean_speed)} mph`:'Waiting for Spark…';
   $('quality').innerHTML=m.online_metrics.map(r=>`<tr><td>+${r.horizon_min} min</td><td>${n(r.n)}</td><td>${n(r.mae)}</td></tr>`).join('')||'<tr><td colspan="3">Not enough replayed targets yet</td></tr>';
+  replayComplete=s.replay_status?.running===false && s.replay_status?.loop_enabled===false;
+  $('replayDelay').disabled=replayComplete;
+  if(replayComplete)$('replayControlStatus').textContent='Replay complete · showing the final recorded tick';
   currentNetwork=net;drawNetwork(net);if(geoResult.data)drawGeo(geoResult.data);else drawGeoUnavailable(geoResult.error);updateFreshness(s);observeReplay(s.replay_status);
   const sid=Math.min(306,Math.max(0,Number($('sensor').value)||0));
   const [rec,f]=await Promise.all([get(`/api/reconciliation/${sid}`),get(`/api/forecasts/${sid}?limit=45`)]);

@@ -55,6 +55,13 @@ class StackTest(unittest.TestCase):
         self.assertEqual(len(rows), 6)
         self.assertAlmostEqual(rows[0]["density"], 12 * rows[0]["flow"] / rows[0]["speed"], places=3)
 
+    def test_missing_flow_marks_only_repaired_sensor_in_spark(self):
+        event = list(replay_messages(self.raw, 30, ticks=1, missing_tick=0))[-1]
+        path = publish_atomic(event, self.root / "landing", expected_sensors=6)
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual([r["sensor_id"] for r in rows if r["synthetic"]], [0])
+        self.assertEqual(rows[0]["flow"], float(self.raw[29, 0, 0]))
+
     def test_train_only_batch_export(self):
         filename = self.root / "batch.csv"
         n = export_batch_csv(self.data, self.graph, filename, max_steps=5)

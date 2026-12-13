@@ -222,6 +222,9 @@ spec:
               mountPath: /app/stack/dashboard.html
               subPath: dashboard.html
               readOnly: true
+            - name: dashboard
+              mountPath: /app/data/geo
+              readOnly: true
           resources:
             requests:
               memory: 256Mi

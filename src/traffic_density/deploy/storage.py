@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from traffic_density.data import estimate_density
+from traffic_density.deploy.contracts import synthetic_sensors
 from traffic_density.features import HORIZONS
 
 
@@ -48,10 +49,10 @@ def commit_tick(conn, event: dict[str, Any], data: np.ndarray,
     """Upsert raw events and forecasts, then verify forecasts maturing now."""
     step, stamp = event["step"], event["timestamp"]
     density = estimate_density(data[:, 0], data[:, 2])
-    repaired = {row["sensor_id"] for row in event.get("imputation_provenance", [])}
+    synthetic = synthetic_sensors(event)
     rows = [
         (step, int(i), stamp, float(row[0]), float(row[1]), float(row[2]),
-         float(density[i]), bool(event.get("scenario")) if not repaired else i in repaired)
+         float(density[i]), i in synthetic)
         for i, row in enumerate(data)
     ]
     with conn.transaction():

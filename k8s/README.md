@@ -67,7 +67,19 @@ kubectl get pvc -n traffic
 Tạo ConfigMap chứa dashboard và SQL schema:
 
 ```powershell
-kubectl create configmap traffic-static -n traffic --from-file=dashboard.html=stack/dashboard.html --from-file=001_schema.sql=stack/sql/001_schema.sql
+$files = @('--from-file=dashboard.html=stack/dashboard.html', '--from-file=001_schema.sql=stack/sql/001_schema.sql')
+if (Test-Path data/geo/sensor_coordinates.csv) {
+    $files += '--from-file=sensor_coordinates.csv=data/geo/sensor_coordinates.csv'
+}
+kubectl create configmap traffic-static -n traffic @files
+```
+
+Để bật bản đồ D04 khi chưa có bảng tọa độ, chạy ba lệnh dưới đây trước khi tạo ConfigMap. Giữ nguyên bảng tọa độ hiện có nếu đã dùng nguồn khác. Script cuối tạo lại `data/geo/sensor_coordinates.csv` từ các mã trạm ứng viên và chỉ giữ những vị trí trùng khớp giữa hai bản dữ liệu trạm. Các vị trí này chưa được xác minh thực địa.
+
+```powershell
+python scripts/fetch_ramp_data.py
+python scripts/screen_ramps.py
+python scripts/build_d04_coordinates.py
 ```
 
 Tạo Secret demo cho PostgreSQL:
