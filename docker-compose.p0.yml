@@ -1,0 +1,158 @@
+# Layer on top of docker-compose.yml for the distributed analytics deployment.
+x-hadoop: &hadoop
+  image: apache/hadoop:3.4.1
+  user: "0:0"
+  environment:
+    HADOOP_CONF_DIR: /conf
+    HADOOP_HEAPSIZE_MAX: "384"
+  entrypoint: ["/bin/bash", "-ec"]
+  restart: on-failure
+
+x-worker: &worker
+  image: apache/spark:3.5.9-scala2.12-java17-python3-r-ubuntu
+  user: "0:0"
+  entrypoint: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker"]
+  command: ["--cores", "1", "--memory", "1024m", "spark://spark-master:7077"]
+  volumes:
+    - shared:/shared:ro
+  depends_on:
+    - spark-master
+  restart: on-failure
+
+services:
+  namenode:
+    <<: *hadoop
+    hostname: namenode
+    volumes:
+      - ./stack/hadoop:/conf:ro
+      - hdfs_name:/data
+    command:
+      - |
+        if [ ! -f /data/name/current/VERSION ]; then
+          hdfs namenode -format -nonInteractive
+        fi
+        exec hdfs namenode
+    healthcheck:
+      test: ["CMD-SHELL", "hdfs dfsadmin -safemode get | grep -q 'OFF' && hdfs dfsadmin -report | grep -q 'Live datanodes (2)'"]
+      interval: 15s
+      timeout: 12s
+      retries: 20
+      start_period: 30s
+
+  datanode-1:
+    <<: *hadoop
+    hostname: datanode-1
+    command: ["exec hdfs datanode"]
+    depends_on: [namenode]
+    volumes:
+      - ./stack/hadoop:/conf:ro
+      - hdfs_blocks_1:/data
+
+  datanode-2:
+    <<: *hadoop
+    hostname: datanode-2
+    command: ["exec hdfs datanode"]
+    depends_on: [namenode]
+    volumes:
+      - ./stack/hadoop:/conf:ro
+      - hdfs_blocks_2:/data
+
+  spark-master:
+    image: apache/spark:3.5.9-scala2.12-java17-python3-r-ubuntu
+    hostname: spark-master
+    entrypoint: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+    command: ["--host", "spark-master", "--port", "7077"]
+    restart: on-failure
+
+  spark-worker-1:
+    <<: *worker
+    hostname: spark-worker-1
+  spark-worker-2:
+    <<: *worker
+    hostname: spark-worker-2
+
+  prepare-batch:
+    environment:
+      SUBSET_GRAPH: /app/subset/distance_d04_subset.csv
+      SENSOR_MAPPING_PATH: /app/geo/d04_269_sensor_mapping.csv
+      NEIGHBOR_OUTPUT: /shared/batch_input/neighbors.csv
+    volumes:
+      - ./data/geo:/app/geo:ro
+      - ./data/processed/d04_sensor_subset_269:/app/subset:ro
+
+  spark-features:
+    image: apache/spark:3.5.9-scala2.12-java17-python3-r-ubuntu
+    hostname: spark-features
+    user: "0:0"
+    entrypoint: ["/opt/spark/bin/spark-submit"]
+    command:
+      - --master
+      - spark://spark-master:7077
+      - --executor-memory
+      - 896m
+      - --conf
+      - spark.driver.host=spark-features
+      - --conf
+      - spark.cores.max=2
+      - --conf
+      - spark.hadoop.dfs.replication=2
+      - --conf
+      - spark.hadoop.dfs.client.use.datanode.hostname=true
+      - /app/stack/spark_features.py
+    environment:
+      FEATURE_ROOT: hdfs://namenode:8020/traffic/d04/train
+    volumes:
+      - ./stack:/app/stack:ro
+      - shared:/shared
+    depends_on:
+      prepare-batch:
+        condition: service_completed_successfully
+      namenode:
+        condition: service_healthy
+      spark-worker-1:
+        condition: service_started
+      spark-worker-2:
+        condition: service_started
+    restart: "no"
+
+  mongo:
+    image: mongo:7.0
+    volumes:
+      - mongo_data:/data/db
+    networks: [analytics_net]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+    restart: unless-stopped
+
+  analytics:
+    image: pems04-lambda-app:local
+    command: ["python", "-m", "traffic_density.deploy", "analytics"]
+    networks: [analytics_net]
+    environment:
+      MONGO_URI: mongodb://mongo:27017/traffic
+    volumes:
+      - shared:/shared:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+      prepare-batch:
+        condition: service_completed_successfully
+    restart: on-failure
+
+  api:
+    networks: [default, analytics_net]
+    environment:
+      MONGO_URI: mongodb://mongo:27017/traffic
+
+networks:
+  analytics_net:
+    internal: true
+
+volumes:
+  hdfs_name:
+  hdfs_blocks_1:
+  hdfs_blocks_2:
+  mongo_data:

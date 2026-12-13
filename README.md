@@ -109,7 +109,9 @@ Xem [hướng dẫn K3s, replay offline và batch](k8s/option4/README.md) cho ph
 
 ## Run live predictions for the 269 mapped D04 sensors
 
-The live stack reads the host crawler's `data/raw/pems_realtime/D04/` directory. Start the crawler separately with `python scripts/crawl_pems.py` (or keep the existing crawler process running). The Compose stack does not start a second crawler. Confirm that `data/geo/d04_269_sensor_mapping.csv`, `data/processed/d04_sensor_subset_269/distance_d04_subset.csv`, and `artifacts/d04_269/model.joblib` exist before starting it.
+The live stack reads `data/raw/pems_realtime/D04/`. Run one crawler per archive. Keep your host crawler running or add `--profile crawl` before `up` to run the crawler in Compose. A failed one-shot poll exits with code 1. Continuous polling retries after a failure.
+
+The predictor needs `data/geo/d04_269_sensor_mapping.csv`, `data/processed/d04_sensor_subset_269/distance_d04_subset.csv`, and `artifacts/d04_269/stid/stid_hybrid.npz`. On a fresh clone build the missing subset with `python scripts/build_d04_269_subset.py --mapping-output data/processed/d04_sensor_subset_269/derived_mapping.csv`, then run the STID training and export commands below. This preserves the checked-in mapping.
 
 From the repository root, run:
 
@@ -118,7 +120,31 @@ docker compose up --build -d
 python scripts/verify_stack.py --wait-seconds 240 --require-events
 ```
 
-The ingest service publishes the latest 13 contiguous, complete crawl ticks to a dedicated live Kafka topic, then polls for new files every 15 seconds. Thirteen ticks provide the model's 60-minute history plus the current observation. The predictor persists the 269 live readings and +15 / +30 / +60 minute density forecasts. The dashboard is at [http://localhost:8000](http://localhost:8000).
+Ingest publishes up to 13 contiguous complete ticks at startup and polls every 15 seconds. The dashboard at [http://localhost:8000](http://localhost:8000) shows readings during warm-up. Forecasts at +15, +30 and +60 minutes need 13 consecutive ticks. A gap resets the history. On a cold start the event check may need longer than 240 seconds.
+
+### Distributed analytics with Spark, HDFS and MongoDB
+
+The [distributed deployment guide](docs/distributed-analytics.md) covers the feature schema, stores, and verification. The overlay adds a Spark standalone master and two workers, a NameNode and two DataNodes, and a MongoDB service. The command below uses the container crawler. Omit `--profile crawl` if you already run the host crawler.
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.p0.yml --profile crawl up --build -d
+python scripts/verify_p0.py
+```
+
+### P1 direct Kafka streaming
+
+Use the P1 overlay to run the seasonal batch job and the direct Kafka stream on the same two-worker Spark cluster as the feature job. This deployment needs Docker Compose 2.24.4 or later and Maven access on the first launch for the Spark Kafka connector. The [deployment guide](docs/distributed-analytics.md#p1-direct-kafka-stream) describes the watermark, checkpoint and recovery tests.
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.p0.yml -f docker-compose.p1.yml --profile crawl up --build -d
+python scripts/verify_p0.py --p1 --wait-seconds 900
+```
+
+Omit `--profile crawl` if a host crawler is already running. If switching from a running P0 deployment, first stop the old bridge and speed job with `docker compose -f docker-compose.yml -f docker-compose.p0.yml stop bridge spark-speed`. Keep the base Compose configuration for the bridge-backed deployment.
+
+### Local live dashboard without Docker
+
+Install the base package, FastAPI, Uvicorn and tzdata. Run `python scripts/run_local_live.py` or add `--external-crawler` to watch files supplied by another crawler. This mode serves the same mapped STID model on loopback and stores observations in `data/processed/d04_local/serving.sqlite3`. It has no Kafka, Spark, HDFS or MongoDB services. It stays empty when the archive is empty and fetching PeMS fails. Use `--port 8001` if another dashboard occupies port 8000.
 
 Check service progress with `docker compose logs -f ingest predictor bridge spark-speed api`. `/api/status` reports the latest feed time, sensor count, provisional mapping count, and ingest errors. An incomplete or malformed tick is skipped and reported in the ingest status. The 269 station crosswalk contains 51 provisional assignments; those are labeled in sensor inspection.
 

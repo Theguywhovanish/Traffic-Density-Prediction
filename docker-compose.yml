@@ -110,6 +110,27 @@ services:
       kafka:
         condition: service_started
 
+  # The optional in-container crawler shares only the archive with ingest.
+  # Leave this profile off when running scripts/crawl_pems.py on the host.
+  crawler:
+    <<: *app
+    profiles: ["crawl"]
+    command:
+      - python
+      - -m
+      - traffic_density.pems_crawler
+      - --output-dir
+      - /archive
+      - --database
+      - /shared/pems_crawler.sqlite3
+      - --log-file
+      - /shared/pems_crawler.log
+      - --status-file
+      - /shared/pems_crawler_status.json
+    volumes:
+      - ./data/raw/pems_realtime:/archive
+      - shared:/shared
+
   ingest:
     <<: *app
     command: ["python", "-m", "traffic_density.deploy", "ingest"]

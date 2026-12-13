@@ -18,12 +18,15 @@ from traffic_density.pems_ingest import load_sensor_mapping
 
 app = FastAPI(title="PeMS D04 Live Traffic Density", version="1.1.0")
 SHARED = Path(os.getenv("SHARED_DIR", "/shared"))
+SPEED_OUTPUT = Path(os.getenv("SPEED_OUTPUT", SHARED / "speed_output"))
 DASHBOARD = Path(os.getenv("DASHBOARD_PATH", "/app/stack/dashboard.html"))
 DISTANCE = Path(os.getenv("DISTANCE_PATH", "/app/data/raw/distance.csv"))
 COORDINATES = Path(os.getenv("COORDINATES_PATH", "/app/data/geo/sensor_coordinates.csv"))
 SENSOR_MAPPING_PATH = Path(os.getenv("SENSOR_MAPPING_PATH", "/app/data/geo/d04_269_sensor_mapping.csv"))
 EXPECTED_SENSORS = int(os.getenv("EXPECTED_SENSORS", "269"))
 INGEST_STATUS = SHARED / "pems_ingest_status.json"
+CRAWLER_STATUS = SHARED / "pems_crawler_status.json"
+LOCAL = bool(os.getenv("D04_SQLITE_PATH"))
 SUPPORTED_DENSITY_HORIZONS = (15, 30, 60)
 ACTIVE_MODEL = "STID Hybrid" if os.getenv("MODEL_PATH", "").endswith(".npz") else "Ridge"
 
@@ -36,7 +39,9 @@ def read_json(path: Path) -> dict:
 
 
 def latest_speed_snapshot() -> dict | None:
-    files = sorted((SHARED / "speed_output").glob("batch_*.json"))
+    if os.getenv("SPEED_OUTPUT"):
+        return read_json(SPEED_OUTPUT / "latest.json") or None
+    files = sorted(SPEED_OUTPUT.glob("batch_*.json"))
     if not files:
         return None
     content = json.loads(files[-1].read_text(encoding="utf-8"))
@@ -118,9 +123,9 @@ def health():
             with conn.cursor() as cur:
                 cur.execute("SELECT 1")
                 cur.fetchone()
-        return {"status": "ok", "postgres": True}
+        return {"status": "ok", "postgres": not LOCAL, "database": "sqlite" if LOCAL else "postgres"}
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Postgres unavailable: {type(exc).__name__}")
+        raise HTTPException(status_code=503, detail=f"Database unavailable: {type(exc).__name__}")
 
 
 @app.get("/api/status")
@@ -151,6 +156,9 @@ def status():
             total, verified = cur.fetchone()
     return {
         "model": ACTIVE_MODEL,
+        "runtime": "local" if LOCAL else "compose",
+        "analytics_enabled": bool(os.getenv("MONGO_URI")),
+        "crawler_status": read_json(CRAWLER_STATUS),
         "dataset": "PEMS D04", "source": source or "PEMS_D04",
         "target": "estimated_density_veh_per_mile",
         "expected_sensors": EXPECTED_SENSORS,
@@ -166,8 +174,23 @@ def status():
         "forecasts": total, "verified_forecasts": verified,
         "batch_ready": (SHARED / "batch_output/seasonal/_SUCCESS").exists(),
         "spark_speed_latest": latest_speed_snapshot(),
+        "spark_stream": read_json(SPEED_OUTPUT / "progress.json"),
         "ingest_status": read_json(INGEST_STATUS),
     }
+
+
+@app.get("/api/analytics/{sensor_id}")
+def analytics(sensor_id: int):
+    require_active_sensor(sensor_id)
+    if not os.getenv("MONGO_URI"):
+        raise HTTPException(503, "MongoDB analytics are disabled")
+    from pymongo.errors import PyMongoError
+    from traffic_density.deploy.analytics import database, read_analytics
+
+    try:
+        return read_analytics(database(), sensor_id)
+    except PyMongoError as exc:
+        raise HTTPException(503, "MongoDB analytics are unavailable") from exc
 
 
 @app.get("/api/network")
@@ -300,7 +323,7 @@ def metrics():
         with conn.cursor() as cur:
             cur.execute("""
                 SELECT horizon_min, COUNT(*) AS n,
-                       ROUND(AVG(absolute_error)::numeric, 4) AS mae
+                       ROUND(CAST(AVG(absolute_error) AS NUMERIC), 4) AS mae
                 FROM forecasts WHERE absolute_error IS NOT NULL AND station_id IS NOT NULL
                   AND model_name=%s
                 GROUP BY horizon_min ORDER BY horizon_min

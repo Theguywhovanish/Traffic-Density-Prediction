@@ -102,6 +102,19 @@ class D04IngestTest(unittest.TestCase):
         self.assertEqual(len(sent), 4)
         self.assertGreater(sent[-1]["step"], sent[-2]["step"])
 
+    def test_cold_start_shows_partial_history_and_resets_on_gap(self):
+        sent = []
+        state = send_available(self.root, self.mapping, sent.append, {})
+        self.assertEqual(sent, [])
+        for minute in (0, 5, 15):
+            stamp = datetime(2026, 12, 13, 5, minute)
+            (self.root / f"5minagg_{stamp:%Y%m%d%H%M%S}.txt").write_text(
+                f"{stamp:%m/%d/%Y %H:%M:%S}\n400012,40,.04,55\n400027,25,.02,61.5\n")
+            if minute:
+                send_available(self.root, self.mapping, sent.append, state)
+                self.assertEqual(state["contiguous_ticks"], 2 if minute == 5 else 1)
+        self.assertEqual(len(sent), 3)
+
     def test_rejects_incomplete_mapped_tick(self):
         path = self.write_feed([[400012, 40, ".04", 55]])
         with self.assertRaisesRegex(ValueError, "mapped stations missing"):
