@@ -30,6 +30,7 @@ class D04Tick:
     source_file: str
     readings: np.ndarray
     sensors: tuple[SensorMap, ...]
+    quality: dict[int, dict[str, str]] | None = None
 
     def event(self) -> dict:
         observations = []
@@ -38,9 +39,10 @@ class D04Tick:
                 "sensor_id": mapping.model_sensor_id,
                 "source_sensor_id": mapping.source_sensor_id,
                 "station_id": mapping.station_id,
-                "flow": float(values[0]),
-                "occupancy": float(values[1]),
-                "speed": float(values[2]),
+                **{metric: float(value) if np.isfinite(value) else None
+                   for metric, value in zip(("flow", "occupancy", "speed"), values)},
+                **({"invalid_values": self.quality[mapping.model_sensor_id]}
+                   if self.quality and mapping.model_sensor_id in self.quality else {}),
                 "mapping_evidence": mapping.mapping_evidence,
             })
         return {
@@ -106,7 +108,8 @@ def parse_interval(value: str, source: str = "D04 TXT") -> datetime:
     return first
 
 
-def parse_d04_file(path: str | Path, sensors: tuple[SensorMap, ...]) -> D04Tick:
+def parse_d04_file(path: str | Path, sensors: tuple[SensorMap, ...], *,
+                   allow_partial: bool = False) -> D04Tick:
     """Parse one complete station aggregate file; reject any incomplete mapped tick.
 
     PeMS D04 TXT rows start with station ID followed by the station-level
@@ -117,6 +120,7 @@ def parse_d04_file(path: str | Path, sensors: tuple[SensorMap, ...]) -> D04Tick:
     mapping_by_station = {item.station_id: item for item in sensors}
     readings = np.full((len(sensors), EXPECTED_CHANNELS), np.nan, dtype=np.float32)
     found: set[int] = set()
+    quality: dict[int, dict[str, str]] = {}
     with path.open("r", newline="", encoding="utf-8-sig") as stream:
         first_line = stream.readline()
         if not first_line:
@@ -134,6 +138,22 @@ def parse_d04_file(path: str | Path, sensors: tuple[SensorMap, ...]) -> D04Tick:
                 continue
             if station_id in found:
                 raise ValueError(f"Duplicate mapped station {station_id} at {path}:{line_number}")
+            if allow_partial:
+                for column, metric in enumerate(("flow", "occupancy", "speed"), start=1):
+                    token = row[column].strip() if column < len(row) else ""
+                    try:
+                        value = float(token)
+                    except ValueError:
+                        value = np.nan
+                    valid = (np.isfinite(value) and 0 <= value <= np.finfo(np.float32).max
+                             and (metric != "occupancy" or value <= 1)
+                             and (metric != "speed" or value >= np.finfo(np.float32).tiny))
+                    if valid:
+                        readings[mapping.model_sensor_id, column - 1] = value
+                    else:
+                        quality.setdefault(mapping.model_sensor_id, {})[metric] = token
+                found.add(station_id)
+                continue
             if len(row) < 4:
                 raise ValueError(f"Station {station_id} has fewer than four fields at {path}:{line_number}")
             try:
@@ -149,13 +169,13 @@ def parse_d04_file(path: str | Path, sensors: tuple[SensorMap, ...]) -> D04Tick:
             found.add(station_id)
 
     missing = sorted(set(mapping_by_station) - found)
-    if missing:
+    if missing and not allow_partial:
         sample = ", ".join(str(value) for value in missing[:10])
         raise ValueError(f"Incomplete D04 tick: {len(missing)}/{len(sensors)} mapped stations missing "
                          f"({sample}) in {path.name}")
 
     step = int(interval.timestamp() // 300)
-    if (step * 300 != int(interval.timestamp()) or not np.isfinite(readings).all()):
+    if step * 300 != int(interval.timestamp()) or (not allow_partial and not np.isfinite(readings).all()):
         raise ValueError(f"Invalid normalized D04 tick in {path}")
     return D04Tick(
         step=step,
@@ -163,4 +183,5 @@ def parse_d04_file(path: str | Path, sensors: tuple[SensorMap, ...]) -> D04Tick:
         source_file=path.name,
         readings=readings,
         sensors=sensors,
+        quality=quality or None,
     )

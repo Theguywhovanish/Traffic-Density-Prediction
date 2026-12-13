@@ -32,10 +32,11 @@ def choose_times(start: int, end: int, count: int, seed: int) -> np.ndarray:
     return np.sort(np.random.default_rng(seed).choice(valid, size=count, replace=False))
 
 
-def metric_report(truth: np.ndarray, predictions: np.ndarray, persistence: np.ndarray) -> dict:
+def metric_report(truth: np.ndarray, predictions: np.ndarray, persistence: np.ndarray,
+                  horizons=HORIZONS) -> dict:
     forecasts = np.maximum(predictions, 0.0)
     result = {}
-    for ix, h in enumerate(HORIZONS):
+    for ix, h in enumerate(horizons):
         errors = truth[:, ix] - forecasts[:, ix]
         naive_errors = truth[:, ix] - persistence
         mae = float(np.mean(np.abs(errors)))

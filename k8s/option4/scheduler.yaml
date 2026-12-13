@@ -1,0 +1,27 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: traffic-baseline
+spec:
+  schedule: "25 1 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 300
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: request
+              image: traffic-option4-app:dev
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "traffic_density.option4.jobs", "baseline"]
+              envFrom:
+                - configMapRef: {name: option4-config}
+                - secretRef: {name: option4-mongo}
+              resources:
+                requests: {memory: 32Mi}
+                limits: {memory: 64Mi}

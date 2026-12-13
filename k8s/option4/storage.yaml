@@ -1,0 +1,211 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: option4-hadoop
+data:
+  core-site.xml: |
+    <configuration>
+      <property><name>fs.defaultFS</name><value>hdfs://namenode:8020</value></property>
+    </configuration>
+  hdfs-site.xml: |
+    <configuration>
+      <property><name>dfs.namenode.name.dir</name><value>file:///data/name</value></property>
+      <property><name>dfs.datanode.data.dir</name><value>file:///data/blocks</value></property>
+      <property><name>dfs.datanode.hostname</name><value>${env.POD_NAME}.datanode</value></property>
+      <property><name>dfs.replication</name><value>2</value></property>
+      <property><name>dfs.namenode.datanode.registration.ip-hostname-check</name><value>false</value></property>
+      <property><name>dfs.permissions.superusergroup</name><value>supergroup</value></property>
+      <property><name>dfs.client.use.datanode.hostname</name><value>true</value></property>
+    </configuration>
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: namenode
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: {app: namenode}
+  ports:
+    - {name: hdfs, port: 8020}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: namenode
+spec:
+  serviceName: namenode
+  replicas: 1
+  selector:
+    matchLabels: {app: namenode}
+  template:
+    metadata:
+      labels: {app: namenode}
+    spec:
+      securityContext: {runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000}
+      containers:
+        - name: hdfs
+          image: apache/hadoop:3.4.1
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              if [ ! -f /data/name/current/VERSION ]; then
+                if [ -n "$(ls -A /data/name)" ]; then exit 1; fi
+                /opt/hadoop/bin/hdfs namenode -format -nonInteractive
+              fi
+              exec /opt/hadoop/bin/hdfs namenode
+          env:
+            - {name: HADOOP_CONF_DIR, value: /config}
+            - {name: HADOOP_HEAPSIZE_MAX, value: "320m"}
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+          ports:
+            - {containerPort: 8020}
+          readinessProbe:
+            tcpSocket: {port: 8020}
+            periodSeconds: 5
+          resources:
+            requests: {memory: 384Mi, cpu: 100m}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: hadoop-config, mountPath: /config, readOnly: true}
+            - {name: hdfs-data, mountPath: /data/name}
+      volumes:
+        - name: hadoop-config
+          configMap: {name: option4-hadoop}
+  volumeClaimTemplates:
+    - metadata: {name: hdfs-data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: datanode
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: {app: datanode}
+  ports:
+    - {name: hdfs, port: 9866}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: datanode
+spec:
+  serviceName: datanode
+  replicas: 2
+  selector:
+    matchLabels: {app: datanode}
+  template:
+    metadata:
+      labels: {app: datanode}
+    spec:
+      securityContext: {runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000}
+      initContainers:
+        - name: prepare-data-directory
+          image: busybox:1.36
+          command: ["sh", "-ec", "chown -R 1000:1000 /data/blocks && chmod 2775 /data/blocks"]
+          securityContext: {runAsUser: 0}
+          resources:
+            requests: {memory: 16Mi}
+            limits: {memory: 32Mi}
+          volumeMounts:
+            - {name: hdfs-data, mountPath: /data/blocks}
+      containers:
+        - name: hdfs
+          image: apache/hadoop:3.4.1
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              exec /opt/hadoop/bin/hdfs datanode
+          env:
+            - {name: HADOOP_CONF_DIR, value: /config}
+            - {name: HADOOP_HEAPSIZE_MAX, value: "192m"}
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+          ports:
+            - {containerPort: 9866}
+          readinessProbe:
+            tcpSocket: {port: 9866}
+            periodSeconds: 5
+          resources:
+            requests: {memory: 288Mi, cpu: 100m}
+            limits: {memory: 384Mi}
+          volumeMounts:
+            - {name: hadoop-config, mountPath: /config, readOnly: true}
+            - {name: hdfs-data, mountPath: /data/blocks}
+      volumes:
+        - name: hadoop-config
+          configMap: {name: option4-hadoop}
+  volumeClaimTemplates:
+    - metadata: {name: hdfs-data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 12Gi}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: option4-assets
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 2Gi}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: option4-crawler
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 6Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+spec:
+  selector: {app: mongo}
+  ports:
+    - {port: 27017}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo
+spec:
+  serviceName: mongo
+  replicas: 1
+  selector:
+    matchLabels: {app: mongo}
+  template:
+    metadata:
+      labels: {app: mongo}
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:7.0
+          args: ["--wiredTigerCacheSizeGB", "0.256", "--bind_ip_all"]
+          ports:
+            - {containerPort: 27017}
+          envFrom:
+            - secretRef: {name: option4-mongo}
+          readinessProbe:
+            tcpSocket: {port: 27017}
+          resources:
+            requests: {memory: 512Mi, cpu: 150m}
+            limits: {memory: 640Mi}
+          volumeMounts:
+            - {name: mongo-data, mountPath: /data/db}
+  volumeClaimTemplates:
+    - metadata: {name: mongo-data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 5Gi}

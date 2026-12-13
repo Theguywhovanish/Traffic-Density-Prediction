@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PeMS District 4 Traffic</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#15253a;font:15px/1.5 system-ui,sans-serif}main{max-width:1250px;margin:auto;padding:24px}h1{margin:0;font-size:28px}h2{font-size:18px;margin:0 0 12px}.panel{background:white;border:1px solid #d7e0ea;border-radius:8px;padding:16px;margin-top:16px}#map{height:min(54vh,480px);background:#e9f0f5}label{display:inline-flex;gap:8px;align-items:center;margin:0 18px 12px 0}select{padding:5px;font:inherit}p{margin:8px 0}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:6px 10px;border-bottom:1px solid #e4ebf2}#status,#coverage,#target{color:#466179}.leaflet-popup-content{min-width:245px}.popup-selector{max-width:100%;margin:6px 0}.status-tag{font-weight:600}
+.analytics-controls{display:flex;gap:8px;flex-wrap:wrap}.analytics-controls button{font:inherit;min-height:40px;padding:6px 14px;border:1px solid #a6b8c9;border-radius:6px;background:white;color:#15253a;cursor:pointer}.analytics-controls button[aria-pressed="true"]{background:#15253a;color:white;border-color:#15253a}.sensor-hitbox{display:grid;place-items:center;background:transparent;border:0;cursor:pointer}.sensor-hitbox:focus-visible{outline:2px solid #15253a;border-radius:50%}.sensor-dot{width:13px;height:13px;border-radius:50%;border:1px solid #15253a;background:var(--sensor-color,#9caabc);pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+<h1>PeMS District 4 Traffic</h1>
+<p id="status" aria-live="polite">Connecting to the pipeline…</p>
+<section class="panel">
+<label>Target time <select id="horizon"><option value="0">Current (0 min)</option></select></label>
+<p id="target" aria-live="polite"></p>
+<div id="map" aria-label="PeMS station map"></div>
+<p id="coverage"></p>
+</section>
+<section class="panel">
+<h2>Station history</h2>
+<label>Station <select id="station"></select></label>
+<p>Shows the latest forecast issued before both the target time and the first available observation. A dash means no eligible forecast.</p>
+<div class="scroll"><table><thead><tr><th>Target time</th><th>Forecast issued</th><th>Forecast</th><th>Observed</th></tr></thead><tbody id="history"></tbody></table></div>
+</section>
+<section class="panel">
+<h2>Traffic analytics</h2>
+<div class="analytics-controls" role="group" aria-label="Traffic analytics map layers">
+<button type="button" data-layer="anomalies" aria-controls="map" aria-pressed="false">Anomalies</button>
+<button type="button" data-layer="drift" aria-controls="map" aria-pressed="false">Drift</button>
+</div>
+<p id="analytics-status" aria-live="polite"></p>
+</section>
+</main>
+<script>
+const element = id => document.getElementById(id);
+const format = value => value == null ? "—" : Number(value).toLocaleString(undefined,{maximumFractionDigits:3});
+for(let minute=5;minute<=60;minute+=5) element("horizon").add(new Option("+"+minute+" min",minute));
+element("horizon").add(new Option("Last observed (source −15 min)", "last"));
+const metrics = [["flow","Flow (veh/5 min)"],["speed","Speed (mph)"],
+  ["occupancy","Occupancy (%)"],["density","Density (veh/mi)"]];
+let map, fitted=false, refreshing=false, refreshAgain=false;
+let activeLayer=null, analyticsData=null, networkData=null, showingObserved=false;
+const markers=new Map();
+const analyticsButtons=Array.from(document.querySelectorAll("[data-layer]"));
+const layerNames={anomalies:"Anomalies",drift:"Drift"};
+const flaggedColor="#c52c32", clearColor="#16814f";
+async function get(path){
+  const response = await fetch(path);
+  if(!response.ok) throw new Error("HTTP "+response.status);
+  return response.json();
+}
+function stamp(value){return value ? new Date(value).toLocaleString() : "—";}
+function metricValue(key,value){return format(key==="occupancy" && value!=null?value*100:value);}
+function color(value){
+  if(value == null) return "#9caabc";
+  const severity = Math.max(0,Math.min(1,value/180));
+  return "hsl("+(130*(1-severity))+" 65% 42%)";
+}
+function cell(parent,tag,value){
+  const node=document.createElement(tag);node.textContent=value;parent.append(node);return node;
+}
+function stationLabel(node){
+  return node.name?node.name+" ("+node.station_id+")":"PeMS station "+node.station_id;
+}
+function stationPopup(nodes,data,observed,flagged){
+  const panel=document.createElement("div");
+  const heading=document.createElement("strong");
+  const target=cell(panel,"div","Target "+stamp(data.target_at));
+  panel.insertBefore(heading,target);
+  const selector=document.createElement("select");
+  selector.className="popup-selector";
+  selector.setAttribute("aria-label","Station at this location");
+  const forecastTime=cell(panel,"div","");
+  const flagStatus=cell(panel,"div","");
+  for(const node of nodes)selector.add(new Option(stationLabel(node),node.station_id));
+  if(nodes.length>1)panel.insertBefore(selector,forecastTime);
+  const table=document.createElement("table");
+  const header=table.createTHead().insertRow();
+  for(const title of ["Metric","Value","State"])cell(header,"th",title);
+  const body=table.createTBody();
+  panel.append(table);
+  function show(){
+    const node=nodes.find(row=>String(row.station_id)===selector.value) || nodes[0];
+    heading.textContent=stationLabel(node);
+    forecastTime.textContent=node.issued_at?"Issued "+stamp(node.issued_at):"";
+    flagStatus.textContent=flagged?layerNames[activeLayer]+" · "+(flagged.has(node.station_id)?"Flagged":"No flag"):"";
+    body.replaceChildren();
+    for(const [key,label] of metrics){
+      const tr=body.insertRow();
+      const value=node.metrics?.[key];
+      cell(tr,"th",label);cell(tr,"td",metricValue(key,value));
+      cell(tr,"td",value==null?"Unavailable":observed?"Observed":"Forecast").className="status-tag";
+    }
+  }
+  if(nodes.some(row=>String(row.station_id)===element("station").value))selector.value=element("station").value;
+  selector.addEventListener("change",()=>{element("station").value=selector.value;show();refresh();});
+  show();
+  return panel;
+}
+function renderMap(data,observed){
+  if(!window.L) {element("map").textContent="Map library unavailable. Station data is available below.";return;}
+  if(!map){
+    map=L.map("map").setView([37.7,-122.15],9);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"&copy; OpenStreetMap contributors",maxZoom:19}).addTo(map);
+  }
+  const snapshot=analyticsData?.map_flags?.[activeLayer];
+  const flagged=activeLayer && snapshot?.available?new Set(snapshot.station_ids):null;
+  const groups=new Map();
+  for(const node of data.nodes.filter(row=>row.coordinate)){
+    const position=[node.coordinate.latitude,node.coordinate.longitude];
+    const key=position.join(",");
+    if(!groups.has(key))groups.set(key,{position,nodes:[]});
+    groups.get(key).nodes.push(node);
+  }
+  for(const [key,group] of groups){
+    const node=group.nodes.find(row=>String(row.station_id)===element("station").value) || group.nodes[0];
+    const groupFlagged=flagged && group.nodes.some(row=>flagged.has(row.station_id));
+    const fill=activeLayer?(flagged?(groupFlagged?flaggedColor:clearColor):color(null)):color(node.metrics?.density);
+    let marker=markers.get(key);
+    const popup=stationPopup(group.nodes,data,observed,flagged);
+    if(marker){
+      marker.setPopupContent(popup);
+    }else{
+      const icon=L.divIcon({className:"sensor-hitbox",html:'<span class="sensor-dot" aria-hidden="true"></span>',
+        iconSize:[32,32],iconAnchor:[16,16],popupAnchor:[0,-8]});
+      marker=L.marker(group.position,{icon}).bindPopup(popup).addTo(map);
+      marker.on("popupopen",()=>{
+        const ids=marker.stationIds;
+        if(!ids.includes(element("station").value))element("station").value=ids[0];
+        refresh();
+      });
+      markers.set(key,marker);
+    }
+    marker.getElement().style.setProperty("--sensor-color",fill);
+    marker.getElement().setAttribute("aria-label",group.nodes.map(stationLabel).join(", "));
+    marker.setZIndexOffset(groupFlagged?500:0);
+    marker.stationIds=group.nodes.map(row=>String(row.station_id));
+  }
+  for(const [key,marker] of markers)if(!groups.has(key)){marker.remove();markers.delete(key);}
+  if(!fitted && groups.size){map.fitBounds(L.latLngBounds(Array.from(groups.values(),g=>g.position)).pad(.08),{maxZoom:13});fitted=true;}
+  const mapped=data.nodes.filter(row=>row.coordinate);
+  if(activeLayer){
+    element("coverage").textContent=flagged?
+      mapped.filter(row=>flagged.has(row.station_id)).length+" flagged mapped stations · Red: flagged. Green: no flag.":
+      "Map flags unavailable.";
+  }else{
+    element("coverage").textContent=mapped.filter(row=>row.metrics?.density!=null).length+" of "+mapped.length+
+      " mapped stations show "+(observed?"observed":"forecast")+" density. Gray means unavailable.";
+  }
+}
+function renderHistory(rows){
+  const body=element("history");
+  body.replaceChildren();
+  if(!rows.length){cell(body.insertRow(),"td","Waiting for station history").colSpan=4;return;}
+  for(const row of rows){
+    const tr=body.insertRow();
+    cell(tr,"td",stamp(row.target_at));
+    cell(tr,"td",stamp(row.forecast?.issued_at));
+    for(const values of [row.forecast?.metrics,row.observed]){
+      const td=document.createElement("td");
+      for(const [key,label] of metrics)cell(td,"div",label+" · "+metricValue(key, values?.[key]));
+      tr.append(td);
+    }
+  }
+}
+function renderAnalytics(data){
+  const status=element("analytics-status");
+  for(const button of analyticsButtons)button.setAttribute("aria-pressed",String(button.dataset.layer===activeLayer));
+  if(!data){status.textContent="Analytics unavailable.";return;}
+  if(!activeLayer){status.textContent="";return;}
+  if(!data.map_flags?.[activeLayer]?.available){status.textContent="Map flags unavailable.";return;}
+  status.textContent=activeLayer==="anomalies"?
+    "Highlights unusual density measurements in the latest analyzed interval.":
+    "Highlights stations with large differences between seasonal baseline and observed density in the latest analyzed day.";
+}
+for(const button of analyticsButtons)button.addEventListener("click",()=>{
+  activeLayer=activeLayer===button.dataset.layer?null:button.dataset.layer;
+  renderAnalytics(analyticsData);
+  if(networkData)renderMap(networkData,showingObserved);
+  if(activeLayer)element("map").scrollIntoView({block:"center"});
+});
+async function refresh(){
+  if(refreshing){refreshAgain=true;return;}
+  refreshing=true;
+  try{
+    const horizon=element("horizon").value, observed=horizon==="last";
+    const data=await get("/api/network?view="+(observed?"last_observed":"forecast")+"&horizon="+(observed?0:horizon));
+    networkData=data;
+    showingObserved=observed;
+    const lag=data.spark?.at ? Math.round((Date.now()-new Date(data.spark.at))/1000) : null;
+    element("status").textContent=data.namespace+" · measured "+stamp(data.timestamp)+" · ingested "+stamp(data.received_at)+
+      " · STID "+(data.model_ready?"ready":"warming up or missing input")+" · Spark "+(lag==null?"waiting":lag+"s since update")+
+      " · baseline "+(data.baseline||"pending");
+    if(element("station").options.length===0)for(const row of data.nodes)element("station").add(new Option(stationLabel(row),row.station_id));
+    element("target").textContent=(observed?"Observed target (latest source time −15 min)":"Forecast target (current five-minute slot"+
+      (horizon==="0"?"":" +"+horizon+" min")+")")+" · "+stamp(data.target_at);
+    renderMap(data,observed);
+    const station=element("station").value;
+    if(station){
+      try{
+        const item=await get("/api/sensors/"+station+"/history");
+        if(element("station").value===station)renderHistory(item.rows);
+      }catch(error){
+        element("history").replaceChildren();
+        cell(element("history").insertRow(),"td","History unavailable · "+error.message).colSpan=4;
+      }
+    }
+    try{analyticsData=await get("/api/analytics/map");}catch(error){analyticsData=null;}
+    renderAnalytics(analyticsData);
+    if(activeLayer)renderMap(data,observed);
+  }catch(error){element("status").textContent="Waiting for data · "+error.message;}
+  finally{refreshing=false;if(refreshAgain){refreshAgain=false;refresh();}}
+}
+for(const id of ["horizon","station"])element(id).addEventListener("change",refresh);
+window.addEventListener("load",()=>{refresh();setInterval(refresh,15000);});
+</script>
+</body>
+</html>

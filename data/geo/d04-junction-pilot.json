@@ -1,0 +1,35 @@
+{
+  "source": "PeMS District 4 VDS configuration dated 2026-12-11 (station IDs, detector types and postmiles), PeMS D04 5-minute TXT archive, and OpenStreetMap directed highway ways (cached Overpass export, © OpenStreetMap contributors). Reviewed for offline replay.",
+  "verified": true,
+  "mapping_hash": "1187e295bc67ac3dae573197dd85d0be8ce7f6cc5fe54ee643a24c407e62725a",
+  "context_station_ids": [412442, 412443, 402504, 406644, 421771, 414798],
+  "junctions": [
+    {
+      "id": "us101-s-petaluma-blvd-merge",
+      "osm_node": 55963743,
+      "incoming": [258, 269],
+      "outgoing": [270],
+      "incoming_stations": [412446, 412442],
+      "outgoing_stations": [412443],
+      "replay_target_station": 412446
+    },
+    {
+      "id": "ca4-w-willow-pass-split",
+      "osm_node": 257503384,
+      "incoming": [271],
+      "outgoing": [212, 272],
+      "incoming_stations": [402504],
+      "outgoing_stations": [405275, 406644],
+      "replay_target_station": 405275
+    },
+    {
+      "id": "ca92-e-el-camino-real-merge",
+      "osm_node": 256998237,
+      "incoming": [273, 274],
+      "outgoing": [70],
+      "incoming_stations": [421771, 414798],
+      "outgoing_stations": [400861],
+      "replay_target_station": 400861
+    }
+  ]
+}

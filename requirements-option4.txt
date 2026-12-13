@@ -1,0 +1,7 @@
+numpy==1.26.4
+pymongo==4.11.3
+kafka-python==2.2.15
+lz4==4.4.4
+fastapi==0.115.12
+uvicorn==0.34.2
+tzdata==2025.2

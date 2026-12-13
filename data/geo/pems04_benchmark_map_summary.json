@@ -1,0 +1,52 @@
+{
+  "benchmark_sensor_count": 266,
+  "sensor_bounds_south_west_north_east": [
+    36.905547999999996,
+    -122.96140799999999,
+    38.749321,
+    -121.527028
+  ],
+  "osm_way_count": 82239,
+  "osm_segment_count": 410158,
+  "osm_vertex_count": 399159,
+  "osm_highway_way_counts": {
+    "secondary_link": 1951,
+    "motorway": 6468,
+    "trunk": 3585,
+    "primary": 19235,
+    "motorway_link": 9029,
+    "secondary": 39333,
+    "trunk_link": 930,
+    "primary_link": 1708
+  },
+  "mapped_distance_graph_edges": 280,
+  "original_distance_graph_edges": 340,
+  "retained_distance_graph_edges": 338,
+  "edge_decisions": {
+    "kept_osm_connected": 278,
+    "kept_unverified_outside_benchmark": 60,
+    "removed_implausible_osm_detour": 2
+  },
+  "median_coordinate_meters_per_distance_cost_unit": 16.245538798444297,
+  "snap_limit_meters": 300.0,
+  "max_osm_route_to_expected_distance_ratio": 2.25,
+  "sensor_nearest_road_distance_m": {
+    "min": 0.00015967206258440754,
+    "median": 2.177885865437801,
+    "p95": 6.667967186994602,
+    "max": 14.955156827820787,
+    "within_snap_limit": 266
+  },
+  "routing_assumptions": [
+    "OSM highway geometry is converted into an undirected connectivity graph; one-way restrictions are ignored because this is an invalid-link screen, not a route planner.",
+    "The graph uses the eight queried motorway through secondary highway classes and their links.",
+    "An edge is removed only when both endpoint sensors snap within the configured distance and OSM shows either no connected path or a route detour beyond the tolerance.",
+    "Edges outside the 266-node map and edges with weak sensor-to-road snaps are kept as unverified."
+  ],
+  "osm_source": "OpenStreetMap Overpass API; \u00a9 OpenStreetMap contributors (ODbL)",
+  "osm_cache_file": "D:\\bigdata\\Traffic-Density-Prediction\\Traffic-Density-Prediction\\data\\geo\\osm_roads_benchmark_overpass.json",
+  "elapsed_seconds": 41.51,
+  "output_edges": "D:\\bigdata\\Traffic-Density-Prediction\\Traffic-Density-Prediction\\data\\geo\\pems04_osm_validated_edges.csv",
+  "output_edge_decisions": "D:\\bigdata\\Traffic-Density-Prediction\\Traffic-Density-Prediction\\data\\geo\\pems04_osm_edge_decisions.csv",
+  "output_sensor_matches": "D:\\bigdata\\Traffic-Density-Prediction\\Traffic-Density-Prediction\\data\\geo\\pems04_sensor_road_matches.csv"
+}

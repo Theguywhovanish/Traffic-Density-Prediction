@@ -103,6 +103,10 @@ python scripts/crawl_pems.py --districts 3,4,5
 
 The crawler follows only `Recent files` links whose landing-page row is labeled `5-minute aggregate`. It ignores the changing `5minagg_latest.txt` alias, retries unsuccessful files on later cycles, records successful URLs and SHA-256 checksums in SQLite, and rejects empty files or responses that do not look like PeMS TXT data. If PeMS changes the page or file format, the cycle logs an error and does not treat the feed as empty. Inspection details are in [docs/site-inspection.md](docs/site-inspection.md).
 
+## Option 4 trên Kubernetes
+
+Xem [hướng dẫn K3s, replay offline và batch](k8s/option4/README.md) cho phiên bản dùng HDFS, MongoDB, causal cleaner và STID 12 horizon. Khi áp manifest, crawler PeMS mặc định có 0 replica.
+
 ## Run live predictions for the 269 mapped D04 sensors
 
 The live stack reads the host crawler's `data/raw/pems_realtime/D04/` directory. Start the crawler separately with `python scripts/crawl_pems.py` (or keep the existing crawler process running). The Compose stack does not start a second crawler. Confirm that `data/geo/d04_269_sensor_mapping.csv`, `data/processed/d04_sensor_subset_269/distance_d04_subset.csv`, and `artifacts/d04_269/model.joblib` exist before starting it.

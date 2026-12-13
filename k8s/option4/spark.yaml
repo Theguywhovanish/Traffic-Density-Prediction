@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: option4-spark
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: option4-spark
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps"]
+    verbs: ["create", "get", "list", "watch", "delete", "deletecollection", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: option4-spark
+subjects:
+  - kind: ServiceAccount
+    name: option4-spark
+    namespace: traffic-option4
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: option4-spark
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-driver
+spec:
+  clusterIP: None
+  selector: {app: spark-driver}
+  ports:
+    - {name: driver, port: 7078}
+    - {name: blockmanager, port: 7079}
+    - {name: ui, port: 4040}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-driver
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: spark-driver}
+  template:
+    metadata:
+      labels: {app: spark-driver}
+    spec:
+      serviceAccountName: option4-spark
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: driver
+          image: traffic-option4-spark:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/app/stack/option4/launch-spark.sh"]
+          args: ["live"]
+          envFrom:
+            - configMapRef: {name: option4-config}
+            - secretRef: {name: option4-mongo}
+          env:
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - name: POD_NAMESPACE
+              valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+          resources:
+            requests: {memory: 1024Mi, cpu: 250m}
+            limits: {memory: 1024Mi}
+          volumeMounts:
+            - {name: assets, mountPath: /assets, readOnly: true}
+            - {name: spark-files, mountPath: /spark-config, readOnly: true}
+      volumes:
+        - name: assets
+          persistentVolumeClaim: {claimName: option4-assets}
+        - name: spark-files
+          configMap: {name: option4-spark-files}

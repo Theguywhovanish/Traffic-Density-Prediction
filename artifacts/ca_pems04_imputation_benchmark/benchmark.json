@@ -1,0 +1,370 @@
+{
+  "hdf5_shape": [
+    105120,
+    8600
+  ],
+  "hdf5_sensor_count": 8600,
+  "mapped_node_count": 267,
+  "reliable_node_count": 266,
+  "coverage_threshold": 0.999,
+  "naturally_missing_cells_on_mapped_nodes": 56565,
+  "natural_missing_pct_on_mapped_nodes": 0.2015353239956903,
+  "dataset": "C:\\Users\\LENOVO\\AppData\\Local\\Temp\\codex_ca_his_2017\\ca_his_raw_2017.h5",
+  "locations_file": "D:\\bigdata\\Traffic-Density-Prediction\\Traffic-Density-Prediction\\data\\geo\\pems04_sensor_locations.csv",
+  "distance_file": "D:\\bigdata\\Traffic-Density-Prediction\\Traffic-Density-Prediction\\data\\raw\\distance.csv",
+  "total_pems04_nodes": 307,
+  "evaluation_node_count": 266,
+  "unmapped_node_count": 40,
+  "tested_gap_steps": [
+    1,
+    2,
+    4,
+    9,
+    24,
+    72,
+    288,
+    864
+  ],
+  "tested_gap_minutes": [
+    5,
+    10,
+    20,
+    45,
+    120,
+    360,
+    1440,
+    4320
+  ],
+  "samples_per_mapped_node": 1,
+  "evaluation_blocks": 266,
+  "context_steps_each_side": 288,
+  "calibration_days": 14,
+  "calibration_steps": 4032,
+  "graph": {
+    "source_directed_edges": 340,
+    "induced_directed_edges": 280,
+    "mapped_nodes_with_at_least_one_direct_neighbor": 261,
+    "mapped_nodes_without_direct_neighbors": 5,
+    "directed_edge_lag_max_steps": 3,
+    "max_neighbors_used_by_consensus": 5,
+    "degree_min": 0,
+    "degree_median": 2.0,
+    "degree_max": 7
+  },
+  "flow_balance_edge_lag_counts": {
+    "1": 140,
+    "0": 94,
+    "3": 39,
+    "2": 7
+  },
+  "chronos": {
+    "model": "amazon/chronos-2",
+    "device": "cpu",
+    "model_load_seconds": 1.68,
+    "method": "two-sided median forecast blend"
+  },
+  "methods": [
+    "chronos2_two_sided",
+    "pems04_graph_neighbor_calibrated",
+    "pems04_multinode_flow_balance"
+  ],
+  "summary": [
+    {
+      "gap_steps": 1,
+      "blocks": 34,
+      "points": 34,
+      "coverage_pct": 100.0,
+      "mae": 14.833414077758789,
+      "rmse": 20.26250457763672,
+      "wape_pct": 7.0388847186028,
+      "normalized_mae_pct": 8.422405509942532,
+      "method": "chronos2_two_sided"
+    },
+    {
+      "gap_steps": 1,
+      "blocks": 34,
+      "points": 34,
+      "coverage_pct": 100.0,
+      "mae": 46.11434555053711,
+      "rmse": 64.99485778808594,
+      "wape_pct": 21.882591700104676,
+      "normalized_mae_pct": 25.14692752882614,
+      "method": "pems04_graph_neighbor_calibrated"
+    },
+    {
+      "gap_steps": 1,
+      "blocks": 34,
+      "points": 34,
+      "coverage_pct": 100.0,
+      "mae": 50.19965362548828,
+      "rmse": 88.27530670166016,
+      "wape_pct": 23.82118922551029,
+      "normalized_mae_pct": 26.300259762305128,
+      "method": "pems04_multinode_flow_balance"
+    },
+    {
+      "gap_steps": 2,
+      "blocks": 34,
+      "points": 68,
+      "coverage_pct": 100.0,
+      "mae": 17.91948699951172,
+      "rmse": 34.00435256958008,
+      "wape_pct": 7.577421469338816,
+      "normalized_mae_pct": 8.931620527395308,
+      "method": "chronos2_two_sided"
+    },
+    {
+      "gap_steps": 2,
+      "blocks": 34,
+      "points": 68,
+      "coverage_pct": 94.11764705882354,
+      "mae": 42.69976043701172,
+      "rmse": 58.36700439453125,
+      "wape_pct": 17.52571453837459,
+      "normalized_mae_pct": 20.40873033771798,
+      "method": "pems04_graph_neighbor_calibrated"
+    },
+    {
+      "gap_steps": 2,
+      "blocks": 34,
+      "points": 68,
+      "coverage_pct": 94.11764705882354,
+      "mae": 36.945796966552734,
+      "rmse": 56.35894012451172,
+      "wape_pct": 15.164054420954114,
+      "normalized_mae_pct": 17.89341932306197,
+      "method": "pems04_multinode_flow_balance"
+    },
+    {
+      "gap_steps": 4,
+      "blocks": 33,
+      "points": 132,
+      "coverage_pct": 100.0,
+      "mae": 12.360508918762207,
+      "rmse": 17.82781982421875,
+      "wape_pct": 7.879018534880843,
+      "normalized_mae_pct": 6.714905550569367,
+      "method": "chronos2_two_sided"
+    },
+    {
+      "gap_steps": 4,
+      "blocks": 33,
+      "points": 132,
+      "coverage_pct": 100.0,
+      "mae": 31.238502502441406,
+      "rmse": 41.72037887573242,
+      "wape_pct": 19.912509280833493,
+      "normalized_mae_pct": 16.456477902232415,
+      "method": "pems04_graph_neighbor_calibrated"
+    },
+    {
+      "gap_steps": 4,
+      "blocks": 33,
+      "points": 132,
+      "coverage_pct": 100.0,
+      "mae": 32.226806640625,
+      "rmse": 51.19910430908203,
+      "wape_pct": 20.542488297095325,
+      "normalized_mae_pct": 16.803620113931853,
+      "method": "pems04_multinode_flow_balance"
+    },
+    {
+      "gap_steps": 9,
+      "blocks": 33,
+      "points": 297,
+      "coverage_pct": 100.0,
+      "mae": 16.45984649658203,
+      "rmse": 26.217466354370117,
+      "wape_pct": 9.040693541601168,
+      "normalized_mae_pct": 8.131010308167593,
+      "method": "chronos2_two_sided"
+    },
+    {
+      "gap_steps": 9,
+      "blocks": 33,
+      "points": 297,
+      "coverage_pct": 100.0,
+      "mae": 36.93764114379883,
+      "rmse": 57.4499626159668,
+      "wape_pct": 20.288276019801934,
+      "normalized_mae_pct": 20.024313314515812,
+      "method": "pems04_graph_neighbor_calibrated"
+    },
+    {
+      "gap_steps": 9,
+      "blocks": 33,
+      "points": 297,
+      "coverage_pct": 100.0,
+      "mae": 34.26841354370117,
+      "rmse": 51.00493621826172,
+      "wape_pct": 18.82218251252936,
+      "normalized_mae_pct": 18.54861643225151,
+      "method": "pems04_multinode_flow_balance"
+    },
+    {
+      "gap_steps": 24,
+      "blocks": 33,
+      "points": 792,
+      "coverage_pct": 100.0,
+      "mae": 31.044755935668945,
+      "rmse": 43.035762786865234,
+      "wape_pct": 9.225158995979754,
+      "normalized_mae_pct": 15.354432126063841,
+      "method": "chronos2_two_sided"
+    },
+    {
+      "gap_steps": 24,
+      "blocks": 33,
+      "points": 792,
+      "coverage_pct": 100.0,
+      "mae": 58.95111846923828,
+      "rmse": 82.59925079345703,
+      "wape_pct": 17.517722532229502,
+      "normalized_mae_pct": 25.125771913843952,
+      "method": "pems04_graph_neighbor_calibrated"
+    },
+    {
+      "gap_steps": 24,
+      "blocks": 33,
+      "points": 792,
+      "coverage_pct": 100.0,
+      "mae": 60.4226188659668,
+      "rmse": 85.58731842041016,
+      "wape_pct": 17.954989323274276,
+      "normalized_mae_pct": 26.672917903028704,
+      "method": "pems04_multinode_flow_balance"
+    },
+    {
+      "gap_steps": 72,
+      "blocks": 33,
+      "points": 2376,
+      "coverage_pct": 100.0,
+      "mae": 36.74858474731445,
+      "rmse": 51.93557357788086,
+      "wape_pct": 15.282805372939443,
+      "normalized_mae_pct": 17.21224843002419,
+      "method": "chronos2_two_sided"
+    },
+    {
+      "gap_steps": 72,
+      "blocks": 33,
+      "points": 2376,
+      "coverage_pct": 96.96969696969697,
+      "mae": 45.81608200073242,
+      "rmse": 64.66492462158203,
+      "wape_pct": 18.665357595647354,
+      "normalized_mae_pct": 18.626656574871443,
+      "method": "pems04_graph_neighbor_calibrated"
+    },
+    {
+      "gap_steps": 72,
+      "blocks": 33,
+      "points": 2376,
+      "coverage_pct": 96.96969696969697,
+      "mae": 38.42042541503906,
+      "rmse": 56.84156036376953,
+      "wape_pct": 15.652385282411002,
+      "normalized_mae_pct": 15.677505755808449,
+      "method": "pems04_multinode_flow_balance"
+    },
+    {
+      "gap_steps": 288,
+      "blocks": 33,
+      "points": 9504,
+      "coverage_pct": 100.0,
+      "mae": 75.8289566040039,
+      "rmse": 137.0395965576172,
+      "wape_pct": 32.67283186338203,
+      "normalized_mae_pct": 34.46710987492548,
+      "method": "chronos2_two_sided"
+    },
+    {
+      "gap_steps": 288,
+      "blocks": 33,
+      "points": 9504,
+      "coverage_pct": 93.93939393939394,
+      "mae": 38.823974609375,
+      "rmse": 54.33165740966797,
+      "wape_pct": 16.75552812814661,
+      "normalized_mae_pct": 20.633084060962435,
+      "method": "pems04_graph_neighbor_calibrated"
+    },
+    {
+      "gap_steps": 288,
+      "blocks": 33,
+      "points": 9504,
+      "coverage_pct": 93.93939393939394,
+      "mae": 35.229862213134766,
+      "rmse": 50.69339370727539,
+      "wape_pct": 15.204393244913575,
+      "normalized_mae_pct": 18.979432822118397,
+      "method": "pems04_multinode_flow_balance"
+    },
+    {
+      "gap_steps": 864,
+      "blocks": 33,
+      "points": 28512,
+      "coverage_pct": 100.0,
+      "mae": 53.5904426574707,
+      "rmse": 80.86143493652344,
+      "wape_pct": 24.30540178807193,
+      "normalized_mae_pct": 29.233575977668696,
+      "method": "chronos2_two_sided"
+    },
+    {
+      "gap_steps": 864,
+      "blocks": 33,
+      "points": 28512,
+      "coverage_pct": 99.99649270482604,
+      "mae": 50.149986267089844,
+      "rmse": 77.80281066894531,
+      "wape_pct": 22.744465106068898,
+      "normalized_mae_pct": 24.141386208176137,
+      "method": "pems04_graph_neighbor_calibrated"
+    },
+    {
+      "gap_steps": 864,
+      "blocks": 33,
+      "points": 28512,
+      "coverage_pct": 96.96969696969697,
+      "mae": 48.978031158447266,
+      "rmse": 77.07368469238281,
+      "wape_pct": 21.766834985308957,
+      "normalized_mae_pct": 22.792119403130755,
+      "method": "pems04_multinode_flow_balance"
+    },
+    {
+      "gap_steps": "all",
+      "blocks": 266,
+      "points": 41715,
+      "coverage_pct": 100.0,
+      "mae": 56.78519058227539,
+      "rmse": 94.57612609863281,
+      "wape_pct": 25.12464774443479,
+      "normalized_mae_pct": 29.206164032543768,
+      "method": "chronos2_two_sided"
+    },
+    {
+      "gap_steps": "all",
+      "blocks": 266,
+      "points": 41715,
+      "coverage_pct": 98.43461584561908,
+      "mae": 47.44266891479492,
+      "rmse": 72.45247650146484,
+      "wape_pct": 20.981553518936746,
+      "normalized_mae_pct": 23.028671160609576,
+      "method": "pems04_graph_neighbor_calibrated"
+    },
+    {
+      "gap_steps": "all",
+      "blocks": 266,
+      "points": 41715,
+      "coverage_pct": 96.36581565384154,
+      "mae": 45.36320114135742,
+      "rmse": 70.88983917236328,
+      "wape_pct": 19.779466444585115,
+      "normalized_mae_pct": 21.558178619822023,
+      "method": "pems04_multinode_flow_balance"
+    }
+  ]
+}

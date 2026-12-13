@@ -1,0 +1,120 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: option4-config
+data:
+  TRAFFIC_NAMESPACE: live
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  LAKE_ROOT: hdfs://namenode:8020/traffic
+  SENSOR_MAPPING_PATH: /assets/mapping.csv
+  DISTANCE_PATH: /assets/distance.csv
+  MODEL_PATH: /assets/stid_hybrid.npz
+  COORDINATES_PATH: /assets/coordinates.csv
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+  PYTHONUNBUFFERED: "1"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pems-ingest
+spec:
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: pems-ingest}
+  template:
+    metadata:
+      labels: {app: pems-ingest}
+    spec:
+      containers:
+        - name: pems-ingest
+          image: traffic-option4-app:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "traffic_density.option4.ingest"]
+          envFrom:
+            - configMapRef: {name: option4-config}
+            - secretRef: {name: option4-mongo}
+          resources:
+            requests: {memory: 128Mi, cpu: 100m}
+            limits: {memory: 192Mi}
+          volumeMounts:
+            - {name: assets, mountPath: /assets, readOnly: true}
+            - {name: crawler-state, mountPath: /state}
+      volumes:
+        - name: assets
+          persistentVolumeClaim: {claimName: option4-assets}
+        - name: crawler-state
+          persistentVolumeClaim: {claimName: option4-crawler}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: online
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: online}
+  template:
+    metadata:
+      labels: {app: online}
+    spec:
+      containers:
+        - name: online
+          image: traffic-option4-app:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "traffic_density.option4.online"]
+          envFrom:
+            - configMapRef: {name: option4-config}
+            - secretRef: {name: option4-mongo}
+          resources:
+            requests: {memory: 257Mi, cpu: 100m}
+            limits: {memory: 384Mi}
+          volumeMounts:
+            - {name: assets, mountPath: /assets, readOnly: true}
+      volumes:
+        - name: assets
+          persistentVolumeClaim: {claimName: option4-assets}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: dashboard}
+  template:
+    metadata:
+      labels: {app: dashboard}
+    spec:
+      containers:
+        - name: dashboard
+          image: traffic-option4-app:dev
+          imagePullPolicy: IfNotPresent
+          command: ["uvicorn", "traffic_density.option4.api:app", "--host", "0.0.0.0", "--port", "8000"]
+          envFrom:
+            - configMapRef: {name: option4-config}
+            - secretRef: {name: option4-mongo}
+          resources:
+            requests: {memory: 128Mi, cpu: 100m}
+            limits: {memory: 192Mi}
+          volumeMounts:
+            - {name: assets, mountPath: /assets, readOnly: true}
+      volumes:
+        - name: assets
+          persistentVolumeClaim: {claimName: option4-assets}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard
+spec:
+  selector: {app: dashboard}
+  ports:
+    - {port: 8000}

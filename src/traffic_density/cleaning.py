@@ -107,7 +107,10 @@ def _historical_split_share(junction: dict[str, Any], history_flow: np.ndarray,
 def clean_tick(raw: np.ndarray, tick: int, history_flow: np.ndarray,
                history_steps: np.ndarray, topology: VerifiedTopology | None = None,
                max_age_steps: int = 6, regularization: float = 1.0,
-               residual_tolerance: float = 0.35) -> CleanResult:
+               residual_tolerance: float = 0.35, *,
+               junction_flows: dict[str, np.ndarray] | None = None,
+               junction_residuals: dict[str, float] | None = None,
+               target_sensor_count: int | None = None) -> CleanResult:
     """Impute missing flow causally; retain observed zeros and other true values.
 
     Graph equations are solved simultaneously for all eligible missing nodes.
@@ -126,7 +129,8 @@ def clean_tick(raw: np.ndarray, tick: int, history_flow: np.ndarray,
         raise ValueError("junction constraints must come from load_verified_topology()")
     result = raw.copy()
     observed = np.isfinite(raw)
-    missing = np.flatnonzero(~observed[:, 0])
+    target_count = len(raw) if target_sensor_count is None else target_sensor_count
+    missing = np.flatnonzero(~observed[:target_count, 0])
     provenance: list[dict[str, Any]] = []
     if not len(missing):
         return CleanResult(result, observed, provenance)
@@ -138,15 +142,16 @@ def clean_tick(raw: np.ndarray, tick: int, history_flow: np.ndarray,
 
     # Estimate branch shares exclusively from earlier complete split samples.
     for junction in junctions:
+        known_flow = (junction_flows or {}).get(junction["id"], raw[:, 0])
         share = _historical_split_share(junction, history_flow, history_steps, tick)
         if share is None:
             continue
         entry = junction["incoming"][0]
         branches = junction["outgoing"]
-        if np.isfinite(raw[entry, 0]):
+        if np.isfinite(known_flow[entry]):
             for branch, ratio in zip(branches, share):
                 if branch in missing and not eligible[branch]:
-                    prior_values[branch] = max(0.0, float(raw[entry, 0]) * float(ratio))
+                    prior_values[branch] = max(0.0, float(known_flow[entry]) * float(ratio))
                     eligible[branch] = True
 
     # Only sensors in reviewed equations participate in the solve.
@@ -160,20 +165,21 @@ def clean_tick(raw: np.ndarray, tick: int, history_flow: np.ndarray,
         equations: list[np.ndarray] = []
         rhs: list[float] = []
         for junction in junctions:
+            known_flow = (junction_flows or {}).get(junction["id"], raw[:, 0])
             row = np.zeros(len(solve_nodes), dtype=np.float64)
             known_sum = 0.0
             members = [(sid, 1.0) for sid in junction["incoming"]] + [(sid, -1.0) for sid in junction["outgoing"]]
             for sid, coeff in members:
                 if sid in node_ix:
                     row[node_ix[sid]] += coeff
-                elif np.isfinite(raw[sid, 0]):
-                    known_sum += coeff * float(raw[sid, 0])
+                elif np.isfinite(known_flow[sid]):
+                    known_sum += coeff * float(known_flow[sid])
                 else:
                     row = np.zeros(len(solve_nodes), dtype=np.float64)
                     break
             if np.any(row):
                 equations.append(row)
-                rhs.append(-known_sum)
+                rhs.append((junction_residuals or {}).get(junction["id"], 0.0) - known_sum)
                 for sid, coeff in members:
                     if coeff and sid in node_ix:
                         junction_sources.setdefault(sid, set()).add(junction["id"])

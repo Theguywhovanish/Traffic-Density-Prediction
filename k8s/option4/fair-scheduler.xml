@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<allocations>
+  <pool name="stream"><weight>8</weight><minShare>1</minShare></pool>
+  <pool name="batch"><weight>1</weight><minShare>0</minShare></pool>
+</allocations>

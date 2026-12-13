@@ -1,0 +1,19 @@
+FROM apache/spark:3.5.9-scala2.12-java17-python3-ubuntu
+USER root
+ENV PYTHONPATH=/app/src:/app/stack/option4 PIP_NO_CACHE_DIR=1
+COPY stack/option4/ivy.xml /tmp/option4-ivy.xml
+RUN pip3 install pandas==2.2.3 pyarrow==15.0.2 numpy==1.26.4 pymongo==4.11.3 graphframes-py==0.12.3 typing-extensions==4.12.2
+RUN printf 'from pyspark.sql import SparkSession\nspark = SparkSession.builder.getOrCreate()\nspark.stop()\n' >/tmp/resolve.py \
+    && /opt/spark/bin/spark-submit --master 'local[1]' \
+         --conf spark.jars.ivy=/tmp/option4-ivy --conf spark.jars.ivySettings=/tmp/option4-ivy.xml \
+         --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.9,io.graphframes:graphframes-spark3_2.12:0.12.3 \
+         /tmp/resolve.py \
+    && for jar in /tmp/option4-ivy/jars/*.jar; do \
+         name="${jar##*/}"; name="${name#*_}"; \
+         if [ ! -e "/opt/spark/jars/$name" ]; then cp "$jar" "/opt/spark/jars/$name"; fi; \
+       done \
+    && rm -rf /tmp/option4-ivy /tmp/resolve.py /tmp/option4-ivy.xml
+COPY src/traffic_density /app/src/traffic_density
+COPY stack/option4 /app/stack/option4
+RUN sed -i 's/\r$//' /app/stack/option4/launch-spark.sh && chmod 755 /app/stack/option4/launch-spark.sh
+USER 185

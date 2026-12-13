@@ -1,0 +1,38 @@
+{
+  "benchmark_sensor_count": 266,
+  "osm_way_count": 82699,
+  "directed_road_arc_count": 543019,
+  "osm_node_count": 402166,
+  "topology_junction_count": 11266,
+  "split_junction_count": 6577,
+  "merge_junction_count": 6488,
+  "sensor_lane_tags_present": 263,
+  "median_sensor_snap_distance_m": 2.1778858654377977,
+  "median_direction_alignment_deg": 34.98603914634856,
+  "direction_alignment_p95_deg": 96.53354708075302,
+  "topology_edge_count": 841,
+  "targets_with_upstream_approach": 263,
+  "upstream_approach_count_distribution": {
+    "1": 54,
+    "2": 8,
+    "3": 33,
+    "4": 168
+  },
+  "topology_class_counts": {
+    "merge_and_split": 836,
+    "split": 3,
+    "merge": 1,
+    "corridor": 1
+  },
+  "max_route_km": 20.0,
+  "max_upstream_approaches": 4,
+  "junction_groups_are_derived_from": "OSM node IDs, directed highway ways, route refs, link ways, and lane tags",
+  "flow_share_prior": "lane share of the last mapped split within 5 km of the target; 1.0 when there is no nearby split",
+  "osm_source": "OpenStreetMap Overpass API; \u00a9 OpenStreetMap contributors (ODbL)",
+  "elapsed_seconds": 31.22,
+  "outputs": {
+    "edges": "D:\\bigdata\\Traffic-Density-Prediction\\Traffic-Density-Prediction\\data\\geo\\pems04_flow_topology_edges.csv",
+    "sensor_nodes": "D:\\bigdata\\Traffic-Density-Prediction\\Traffic-Density-Prediction\\data\\geo\\pems04_flow_topology_nodes.csv",
+    "junctions": "D:\\bigdata\\Traffic-Density-Prediction\\Traffic-Density-Prediction\\data\\geo\\pems04_flow_topology_junctions.csv"
+  }
+}

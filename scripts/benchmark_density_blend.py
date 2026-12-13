@@ -32,8 +32,9 @@ def main():
     ckpt = torch.load(base, weights_only=True, map_location="cpu")
     direct = torch.load(extra, weights_only=True, map_location="cpu")
     meta, details = ckpt["metadata"], direct["metadata"]
+    horizons = tuple(details["horizons_steps"])
     if (hashlib.sha256(base.read_bytes()).hexdigest() != details["base_sha256"]
-            or list(HORIZONS) != details["horizons_steps"]):
+            or horizons not in (HORIZONS, tuple(range(1, 13)))):
         raise ValueError("Density head and STID checkpoint do not match")
     data = load_pems04(args.data, args.graph)
     a, b = chronological_boundaries(data.steps)
@@ -49,17 +50,17 @@ def main():
     head.eval()
     floor = float(data.raw[:a, :, 2].min())
     report = {"base_sha256": details["base_sha256"], "density_head_sha256": hashlib.sha256(extra.read_bytes()).hexdigest(),
-              "floor_mph": floor, "horizons_steps": list(HORIZONS)}
+              "floor_mph": floor, "horizons_steps": list(horizons)}
     for name, origins in (("validation", _valid_origins(a, b)), ("test", _valid_origins(b, data.steps))):
         blocks = []
         with torch.inference_mode():
-            for hidden, labels in batches(data, model, meta, origins):
+            for hidden, labels in batches(data, model, meta, origins, horizons):
                 raw = model.decode(hidden).numpy()
                 speed = raw[:, 2]
                 ratio = estimate_density(raw[:, 0], np.maximum(speed, floor))
                 pred = head(hidden).flatten().numpy() * details["scale"]
                 blocks.append(np.stack([ratio, pred, speed, labels.numpy()]))
-        ratio, pred, speed, truth = np.concatenate(blocks, axis=1).reshape(4, -1, len(HORIZONS))
+        ratio, pred, speed, truth = np.concatenate(blocks, axis=1).reshape(4, -1, len(horizons))
         if name == "validation":
             report["rules"] = [select_rule(*column) for column in zip(ratio.T, pred.T, speed.T, truth.T)]
             print(report["rules"], flush=True)
@@ -67,7 +68,7 @@ def main():
                                    for i, rule in enumerate(report["rules"])])
         predictions = {"floored_ratio": ratio, "direct": pred, "blend": blended}
         report[name] = {"origins": len(origins), "metrics": {
-            key: metric_report(truth, value, data.density[origins].ravel()) for key, value in predictions.items()}}
+            key: metric_report(truth, value, data.density[origins].ravel(), horizons=horizons) for key, value in predictions.items()}}
         print(name, report[name]["metrics"]["blend"], flush=True)
     (folder / "density_blend.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
 

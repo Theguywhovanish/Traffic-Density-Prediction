@@ -18,10 +18,10 @@ from traffic_density.pipeline import chronological_boundaries, metric_report
 from traffic_density.stid import STIDLite, _features_for_origins, _valid_origins, target_calendar
 
 
-def batches(data, model, meta, origins):
+def batches(data, model, meta, origins, horizons=HORIZONS):
     calendar = torch.from_numpy(target_calendar(data.steps))
     mu, std = torch.tensor(meta["feature_mean"]), torch.tensor(meta["feature_scale"])
-    offsets = torch.tensor(HORIZONS)
+    offsets = torch.tensor(horizons)
     for start in range(0, len(origins), 16):
         steps = origins[start:start + 16]
         with torch.no_grad():
@@ -40,7 +40,9 @@ def main():
     parser.add_argument("--data", type=Path, default=ROOT / "data/raw/pems04.npz")
     parser.add_argument("--graph", type=Path, default=ROOT / "data/raw/distance.csv")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "artifacts/stid_lite")
+    parser.add_argument('--all-horizons', action='store_true')
     args = parser.parse_args()
+    horizons = tuple(range(1, 13)) if args.all_horizons else HORIZONS
     folder = args.output_dir
     base = folder / "stid_lite.pt"
     ckpt = torch.load(base, weights_only=True, map_location="cpu")
@@ -64,16 +66,17 @@ def main():
     head = nn.Sequential(nn.Linear(model.network[-1].in_features, 64), nn.ReLU(),
                          nn.Linear(64, 1), nn.Softplus())
     optimizer = torch.optim.AdamW(head.parameters(), lr=0.002)
-    x, y = [torch.cat(parts) for parts in zip(*batches(data, model, meta, train))]
-    validation = list(batches(data, model, meta, val))
+    validation = list(batches(data, model, meta, val, horizons))
     history, best, state = [], float("inf"), None
     for epoch in range(1, 13):
         head.train()
-        for ix in torch.randperm(len(y)).split(8192):
-            loss = nn.functional.smooth_l1_loss(head(x[ix]).flatten(), y[ix] / scale, beta=0.25)
-            optimizer.zero_grad(set_to_none=True)
-            loss.backward()
-            optimizer.step()
+        shuffled = rng.permutation(train)
+        for hidden, truth in batches(data, model, meta, shuffled, horizons):
+            for x, y in zip(hidden.split(8192), truth.split(8192)):
+                loss = nn.functional.smooth_l1_loss(head(x).flatten(), y / scale, beta=0.25)
+                optimizer.zero_grad(set_to_none=True)
+                loss.backward()
+                optimizer.step()
         head.eval()
         with torch.no_grad():
             errors = torch.cat([head(v).flatten() * scale - w for v, w in validation])
@@ -83,23 +86,23 @@ def main():
         if score < best:
             best, best_epoch = score, epoch
             state = {key: value.clone() for key, value in head.state_dict().items()}
-    del x, y, validation
+    del validation
     head.load_state_dict(state)
     info = {"base_sha256": hashlib.sha256(base.read_bytes()).hexdigest(), "scale": scale,
             "dataset_shape": list(data.raw.shape), "feature_names": list(FEATURE_NAMES),
             "split": {"train": [0, a], "validation": [a, b], "test": [b, data.steps]},
-            "seed": meta["seed"], "horizons_steps": list(HORIZONS), "best_epoch": best_epoch,
+            "seed": meta["seed"], "horizons_steps": list(horizons), "best_epoch": best_epoch,
             "validation_rmse": history, "train_origins": len(train), "test_origins": len(test)}
     outputs = {k: [] for k in ("direct", "ratio", "ratio_train_speed_floor")}
     floor = float(data.raw[:a, :, 2].min())
     with torch.no_grad():
-        for hidden, _ in batches(data, model, meta, test):
+        for hidden, _ in batches(data, model, meta, test, horizons):
             raw = model.decode(hidden).numpy()
             outputs["direct"].append(head(hidden).flatten().numpy() * scale)
             outputs["ratio"].append(estimate_density(raw[:, 0], raw[:, 2]))
             outputs["ratio_train_speed_floor"].append(estimate_density(raw[:, 0], np.maximum(raw[:, 2], floor)))
-    truth = data.density[test[:, None] + np.array(HORIZONS)].transpose(0, 2, 1).reshape(-1, len(HORIZONS))
-    results = {name: metric_report(truth, np.concatenate(arrays).reshape(truth.shape), data.density[test].ravel())
+    truth = data.density[test[:, None] + np.array(horizons)].transpose(0, 2, 1).reshape(-1, len(horizons))
+    results = {name: metric_report(truth, np.concatenate(arrays).reshape(truth.shape), data.density[test].ravel(), horizons=horizons)
                for name, arrays in outputs.items()}
     report = json.dumps({"metadata": info, "speed_floor_mph": floor, "scores": results}, indent=2, allow_nan=False)
     torch.save({"metadata": info, "state_dict": state}, folder / "density_head.pt")

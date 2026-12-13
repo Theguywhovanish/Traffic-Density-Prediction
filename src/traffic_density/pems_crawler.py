@@ -259,7 +259,8 @@ def record_success(db: sqlite3.Connection, item: RecentFile, path: Path, size: i
 
 def is_successful(db: sqlite3.Connection, item: RecentFile) -> bool:
     row = db.execute("SELECT status, local_path FROM files WHERE source_key=?", (item.source_key,)).fetchone()
-    return bool(row and row[0] == "success" and row[1] and Path(row[1]).is_file())
+    return bool(row and (row[0] == "archived" or
+                         (row[0] == "success" and row[1] and Path(row[1]).is_file())))
 
 
 def _validate_text_file(path: Path) -> None:
@@ -390,14 +391,15 @@ def _configure_logging(path: Path) -> None:
                         handlers=[logging.StreamHandler(), logging.FileHandler(path, encoding="utf-8")])
 
 
-def run_cycle(args: argparse.Namespace, db: sqlite3.Connection | None) -> None:
+def run_cycle(args: argparse.Namespace, db: sqlite3.Connection | None, *,
+              refresh_existing: bool = False) -> None:
     LOG.info("checking PeMS recent files for district(s) %s", ",".join(f"D{d:02}" for d in args.districts))
     directories = discover_directories(args.districts, args.timeout_seconds)
     files = discover_files(directories, args.timeout_seconds)
     LOG.info("discovered %d timestamped 5-minute aggregate file(s)", len(files))
     pending = 0
     for item in sorted(files, key=lambda file: (file.district, file.published_at)):
-        if db is not None and is_successful(db, item):
+        if db is not None and not refresh_existing and is_successful(db, item):
             continue
         pending += 1
         if args.dry_run:

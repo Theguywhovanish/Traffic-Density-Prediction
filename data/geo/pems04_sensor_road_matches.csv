@@ -1,0 +1,267 @@
+pems04_node,pems_station_id,lat,lon,county,freeway,direction,nearest_road_distance_m,osm_way_id,osm_highway,osm_ref,osm_name,osm_oneway
+0,400031,37.787056,-122.196191,Alameda,I580-W,W,1.99,619076919,motorway,I 580,MacArthur Freeway,yes
+1,400071,37.567395,-122.26939,San Mateo,SR92-W,W,1.94,23727642,motorway,CA 92,J Arthur Younger Freeway,yes
+2,400079,37.904377,-122.313309,Contra Costa,I80-W,W,0.85,930312993,motorway,I 80,Eastshore Freeway,yes
+3,400100,37.295052,-121.938872,Santa Clara,SR17-S,S,0.42,395336990,motorway,CA 17,,yes
+4,400108,37.190197,-121.992771,Santa Clara,SR17-N,N,0.27,31339147,trunk_link,,,yes
+5,400122,37.36614,-121.901132,Santa Clara,I880-N,N,2.13,508479313,motorway,I 880,Nimitz Freeway,yes
+8,400181,37.244125,-121.772528,Santa Clara,US101-N,N,2.83,23807653,motorway,US 101,,yes
+9,400184,37.966533,-122.056341,Contra Costa,I680-N,N,0.16,394182443,motorway,I 680,Senator Daniel E Boatwright Highway,yes
+10,400197,37.895088,-122.112962,Contra Costa,SR24-E,E,0.92,31427716,motorway,CA 24,,yes
+11,400221,37.293614,-121.937899,Santa Clara,SR17-N,N,0.56,395337004,motorway,CA 17,,yes
+12,400228,37.71769,-122.175415,Alameda,I880-S,S,2.5,30930563,motorway,I 880,Nimitz Freeway,yes
+13,400231,37.762469,-122.392743,San Francisco,I280-S,S,2.44,48570005,motorway,I 280,John F Foran Freeway,yes
+14,400236,37.325105,-121.893262,Santa Clara,SR87-S,S,0.46,26231073,motorway,CA 87,Guadalupe Freeway,yes
+15,400237,37.062441,-121.585669,Santa Clara,US101-N,N,5.41,1357131073,motorway_link,,,yes
+16,400238,37.413256,-121.912324,Santa Clara,I880-S,S,6.17,123867446,motorway,I 880,Nimitz Freeway,yes
+17,400248,37.546915,-122.023163,Alameda,I880-S,S,2.17,35837442,motorway,I 880,Nimitz Freeway,yes
+18,400261,37.805061,-122.234851,Alameda,I580-E,E,2.0,980575481,motorway,I 580,MacArthur Freeway,yes
+19,400264,37.413855,-122.082578,Santa Clara,US101-S,S,4.53,617235580,motorway,US 101,Bayshore Freeway,yes
+20,400274,37.409909,-121.995942,Santa Clara,SR237-W,W,0.93,550284602,motorway,CA 237,Southbay Freeway,yes
+21,400280,37.262054,-121.858503,Santa Clara,SR87-N,N,2.03,184867246,motorway_link,,,yes
+22,400287,38.11639,-122.106098,Solano,I680-N,N,0.41,1043676253,motorway,I 680,Luther E Gibson Freeway,yes
+23,400295,38.069862,-122.126383,Solano,I680-N,N,4.39,1043666579,motorway,I 680,Luther E Gibson Freeway,yes
+24,400296,37.420359,-121.93915,Santa Clara,SR237-E,E,1.72,550271868,motorway,CA 237,Southbay Freeway,yes
+25,400304,38.069309,-122.538884,Marin,US101-S,S,0.19,394427802,motorway,US 101,Redwood Highway,yes
+26,400318,37.731198,-122.436258,San Francisco,I280-S,S,0.03,31487923,motorway,I 280,John F Foran Freeway,yes
+27,400319,37.50528,-122.335462,San Mateo,I280-N,N,1.69,393974977,motorway,I 280,Junipero Serra Freeway,yes
+28,400329,37.903574,-122.31244,Contra Costa,I80-E,E,2.79,1524427425,motorway_link,,,yes
+29,400337,38.075741,-122.231688,Solano,I80-W,W,1.69,40171228,motorway,I 80,Dwight D. Eisenhower Highway,yes
+30,400340,37.623521,-122.40095,San Mateo,US101-S,S,5.51,394222192,motorway,US 101,Bayshore Freeway,yes
+31,400350,37.505148,-122.335924,San Mateo,I280-S,S,0.89,393974964,motorway,I 280,Junipero Serra Freeway,yes
+32,400389,37.887084,-122.177406,Contra Costa,SR24-E,E,2.44,928271477,motorway,CA 24,,yes
+33,400390,38.081356,-122.547451,Marin,US101-N,N,3.05,394408678,motorway,US 101,Redwood Highway,yes
+34,400400,37.34241,-121.854543,Santa Clara,US101-N,N,0.43,619042919,motorway,US 101,Bayshore Freeway,yes
+35,400414,37.317942,-121.977301,Santa Clara,I280-N,N,4.04,854215625,motorway,I 280,Junipero Serra Freeway,yes
+36,400429,37.319424,-121.993175,Santa Clara,I280-S,S,1.93,617284138,motorway,I 280,Junipero Serra Freeway,yes
+37,400437,37.812737,-121.993371,Contra Costa,I680-S,S,0.72,393495314,motorway,I 680,Donald D Doyle Highway,yes
+38,400444,37.25025,-121.835557,Santa Clara,SR85-N,N,1.0,848920992,motorway,CA 85,,yes
+39,400473,37.633527,-122.402853,San Mateo,US101-N,N,0.57,928228541,motorway,US 101,Bayshore Freeway,yes
+40,400479,37.362439,-121.903211,Santa Clara,I880-S,S,1.69,508479336,motorway,I 880,,yes
+41,400486,37.683114,-122.127218,Alameda,I880-S,S,4.85,34319224,motorway,I 880,Nimitz Freeway,yes
+42,400488,37.608066,-122.067407,Alameda,I880-N,N,4.79,1485861666,motorway,I 880,Nimitz Freeway,yes
+43,400492,37.780572,-122.173006,Alameda,I580-E,E,0.78,52050367,motorway,I 580,MacArthur Freeway,yes
+45,400498,37.764896,-122.217766,Alameda,I880-S,S,5.11,29689126,motorway,I 880,Nimitz Freeway,yes
+46,400504,37.531803,-122.330055,San Mateo,SR92-W,W,1.86,619248880,motorway,CA 92,J Arthur Younger Freeway,yes
+47,400507,37.298931,-122.029806,Santa Clara,SR85-N,N,1.39,1011949858,motorway,CA 85,West Valley Freeway,yes
+48,400516,38.010005,-122.022018,Contra Costa,SR4-W,W,0.53,157958670,motorway,CA 4,,yes
+49,400551,38.182062,-122.13374,Solano,I680-N,N,3.09,1043442850,motorway,I 680,Luther E Gibson Freeway,yes
+50,400573,37.770861,-122.397356,San Francisco,I280-N,N,1.1,22277701,motorway_link,,,yes
+51,400586,37.376835,-121.942537,Santa Clara,US101-S,S,3.0,851561436,motorway,US 101,Bayshore Freeway,yes
+52,400600,37.891528,-122.149959,Contra Costa,SR24-W,W,1.81,31804392,motorway,CA 24,,yes
+53,400609,37.796547,-122.270242,Alameda,I880-S,S,1.57,28397506,motorway_link,,,yes
+54,400648,37.303016,-122.034801,Santa Clara,SR85-S,S,2.2,867262165,motorway,CA 85,West Valley Freeway,yes
+55,400660,37.99801,-122.285108,Contra Costa,I80-E,E,6.24,23978795,motorway,I 80,Eastshore Freeway,yes
+56,400662,37.522375,-121.987291,Alameda,I880-N,N,2.66,394216997,motorway,I 880,Nimitz Freeway,yes
+57,400679,37.856225,-122.300735,Alameda,I80-E,E,6.02,259082998,motorway,I 80;I 580,Eastshore Freeway,yes
+58,400685,37.654859,-122.100333,Alameda,I880-N,N,4.14,29689128,motorway,I 880,Nimitz Freeway,yes
+59,400717,37.250424,-121.912467,Santa Clara,SR85-S,S,4.38,966336791,motorway,CA 85,West Valley Freeway,yes
+60,400729,37.241341,-121.775348,Santa Clara,SR85-N,N,1.67,123555216,motorway,CA 85,,yes
+61,400733,37.462878,-122.145152,San Mateo,US101-S,S,5.22,1343447979,motorway,US 101,Bayshore Freeway,yes
+62,400734,37.926527,-122.365224,Contra Costa,I580-W,W,2.76,620216056,motorway,I 580,John T. Knox Freeway,yes
+63,400739,37.507992,-121.968393,Alameda,I880-S,S,0.31,394438175,motorway,I 880,Nimitz Freeway,yes
+64,400742,37.25555,-121.793969,Santa Clara,US101-S,S,0.23,516535357,motorway,US 101,,yes
+65,400750,37.250746,-121.907763,Santa Clara,SR85-N,N,2.39,867259033,motorway,CA 85,West Valley Freeway,yes
+66,400754,37.25151,-121.838854,Santa Clara,SR85-S,S,1.79,963585337,motorway,CA 85,,yes
+68,400844,37.822794,-122.291843,Alameda,I880-N,N,4.07,123867442,motorway,I 880,Nimitz Freeway,yes
+70,400861,37.549901,-122.312556,San Mateo,SR92-E,E,3.91,928293944,motorway,CA 92,J Arthur Younger Freeway,yes
+71,400880,37.751697,-121.959796,Contra Costa,I680-N,N,4.38,393513625,motorway,I 680,Donald D Doyle Highway,yes
+72,400949,37.756731,-122.210399,Alameda,I880-N,N,1.4,331254993,motorway,I 880,Nimitz Freeway,yes
+73,400951,37.325584,-121.940683,Santa Clara,I880-N,N,5.12,4988022,motorway,I 880,,yes
+74,400961,38.08841,-122.109902,Solano,I680-S,S,0.72,1043670693,motorway,I 680,Luther E Gibson Freeway,yes
+75,400989,37.867462,-122.200125,Contra Costa,SR24-W,W,3.6,184487459,motorway,CA 24,,yes
+76,401016,37.645184,-122.448868,San Mateo,I280-N,N,6.74,24203942,motorway_link,,,yes
+77,401155,38.258526,-122.062402,Solano,I80-W,W,2.3,1042532716,motorway,I 80,Dwight D. Eisenhower Highway,yes
+78,401163,37.316756,-121.923186,Santa Clara,I280-S,S,1.48,617235594,motorway,I 280,Sinclair Freeway,yes
+79,401211,37.84108,-122.29728,Alameda,I80-W,W,2.31,123741253,motorway,I 80;I 580,Eastshore Freeway,yes
+80,401228,37.952266,-122.327891,Contra Costa,I80-E,E,0.34,930902087,motorway,I 80,Eastshore Freeway,yes
+81,401256,37.952355,-122.327741,Contra Costa,I80-W,W,2.33,24255865,motorway,I 80,Eastshore Freeway,yes
+82,401277,37.74302,-122.406392,San Francisco,US101-N,N,1.32,123741441,motorway,US 101,James Lick Freeway,yes
+84,401347,37.761225,-121.966381,Contra Costa,I680-S,S,3.85,393658660,motorway,I 680,Donald D Doyle Highway,yes
+85,401385,37.690807,-122.131038,Alameda,SR238-S,S,5.56,46649222,motorway,I 238,Castro Valley Freeway,yes
+86,401403,37.338232,-121.854583,Santa Clara,I280-N,N,2.61,31559312,motorway,I 280,Sinclair Freeway,yes
+87,401421,38.144989,-122.109978,Solano,I680-S,S,2.77,1046118999,motorway,I 680,Luther E Gibson Freeway,yes
+88,401422,37.800607,-121.988066,Contra Costa,I680-N,N,4.34,1141080400,motorway,I 680,Donald D Doyle Highway,yes
+89,401457,37.279615,-121.864989,Santa Clara,SR87-S,S,6.52,28379295,motorway,CA 87,Guadalupe Parkway,yes
+90,401480,37.99346,-122.301971,Contra Costa,I80-W,W,1.62,1193463508,motorway,I 80,Eastshore Freeway,yes
+91,401482,37.897241,-122.08043,Contra Costa,SR24-W,W,0.7,31797759,motorway_link,CA 24,,yes
+92,401483,37.816343,-122.251589,Alameda,I580-W,W,8.33,930553820,motorway,I 580,MacArthur Freeway,yes
+93,401488,38.204576,-122.138126,Solano,I680-S,S,3.33,1043424209,motorway,I 680,Luther E Gibson Freeway,yes
+94,401512,37.675831,-122.470236,San Mateo,I280-S,S,0.83,619310219,motorway,I 280,Junipero Serra Freeway,yes
+95,401517,37.703862,-122.156797,Alameda,I880-N,N,3.31,123867448,motorway,I 880,Nimitz Freeway,yes
+96,401545,37.559198,-122.03362,Alameda,I880-N,N,3.64,30915695,motorway,I 880;CA 84,Nimitz Freeway,yes
+97,401546,37.821995,-122.324536,Alameda,I80-E,E,7.73,395419317,motorway,I 80,Dwight D. Eisenhower Highway,yes
+98,401547,37.507109,-122.338144,San Mateo,SR92-E,E,3.58,992409367,motorway,CA 92,J Arthur Younger Freeway,yes
+100,401568,38.013214,-121.998513,Contra Costa,SR4-E,E,3.12,184361789,motorway,CA 4,,yes
+101,401580,37.710606,-121.929761,Alameda,I680-S,S,0.79,393883924,motorway,I 680,Donald D Doyle Highway,yes
+102,401581,37.132846,-121.634117,Santa Clara,US101-N,N,0.32,164553620,motorway,US 101,South Valley Freeway,yes
+103,401583,37.484383,-121.913951,Alameda,I680-N,N,1.47,172857823,motorway,I 680,,yes
+104,401608,37.697834,-121.921348,Alameda,I680-N,N,3.51,394113793,motorway,I 680,,yes
+105,401611,37.317672,-121.940319,Santa Clara,I880-S,S,1.18,119271357,motorway,I 880,,yes
+106,401614,37.592635,-122.056711,Alameda,I880-S,S,7.46,1024521917,motorway,I 880,Nimitz Freeway,yes
+107,401704,38.121697,-122.277273,Solano,SR37-W,W,9.15,751738167,motorway,CA 37,Mare Island Bridge,yes
+108,401734,37.946698,-122.057698,Contra Costa,I680-S,S,2.72,123867407,motorway,I 680,Senator Daniel E Boatwright Highway,yes
+109,401786,38.227238,-122.121552,Solano,I80-W,W,1.44,47384181,motorway,I 80;CA 12,Dwight D. Eisenhower Highway,yes
+110,401787,38.227089,-122.121342,Solano,I80-E,E,0.42,1042335784,motorway,I 80;CA 12,Dwight D. Eisenhower Highway,yes
+111,401809,37.334524,-121.860098,Santa Clara,I280-S,S,0.77,508115808,motorway,I 280,Sinclair Freeway,yes
+112,401816,37.371198,-121.927225,Santa Clara,SR87-S,S,0.93,27807300,motorway_link,,,yes
+113,401820,37.769613,-122.416876,San Francisco,US101-S,S,0.0,222603229,motorway,,,yes
+114,401827,38.019112,-121.897287,Contra Costa,SR4-W,W,4.78,119259878,motorway,CA 4,,yes
+115,401845,37.332668,-122.060628,Santa Clara,I280-N,N,0.64,850026981,motorway,I 280,Junipero Serra Freeway,yes
+116,401846,37.332482,-122.060617,Santa Clara,I280-S,S,3.06,967501797,motorway,I 280,Junipero Serra Freeway,yes
+117,401855,37.721256,-122.134811,Alameda,I580-W,W,0.87,619076861,motorway,I 580,MacArthur Freeway,yes
+118,401856,37.721144,-122.135,Alameda,I580-E,E,0.04,619076849,motorway,I 580,MacArthur Freeway,yes
+119,401870,37.517958,-122.26082,San Mateo,US101-S,S,2.34,705880212,motorway,US 101,Bayshore Freeway,yes
+120,401875,37.487195,-122.203699,San Mateo,US101-S,S,0.91,35837501,motorway,US 101;CA 84,Bayshore Freeway,yes
+121,401879,38.260103,-122.060758,Solano,I80-E,E,2.97,47386723,motorway,I 80,Dwight D. Eisenhower Highway,yes
+122,401910,37.526135,-122.269775,San Mateo,US101-N,N,1.28,952370672,motorway,US 101,Bayshore Freeway,yes
+123,401925,37.852806,-122.029091,Contra Costa,I680-S,S,4.47,928210054,motorway,I 680,Donald D Doyle Highway,yes
+124,401935,37.734313,-122.406375,San Francisco,US101-S,S,1.67,513702090,motorway_link,,,yes
+125,401994,37.385523,-121.975872,Santa Clara,US101-N,N,1.9,395354964,motorway,US 101,Bayshore Freeway,yes
+126,402005,38.2353,-122.619054,Sonoma,US101-S,S,0.83,159938684,motorway,US 101,Redwood Highway,yes
+127,402015,37.698211,-121.934682,Alameda,I580-E,E,2.33,394103341,motorway,I 580,Arthur H. Breed Junior Freeway,yes
+128,402039,38.098527,-122.520036,Marin,SR37-E,E,0.18,1157871786,motorway,CA 37,,yes
+129,402042,38.121611,-122.497174,Sonoma,SR37-W,W,1.58,572230160,motorway,CA 37,,yes
+130,402044,38.15484,-122.422075,Sonoma,SR37-W,W,2.32,188178595,trunk,CA 37,,yes
+131,402045,38.154841,-122.422072,Sonoma,SR37-E,E,2.24,188178595,trunk,CA 37,,yes
+132,402047,38.117426,-122.289217,Solano,SR37-E,E,3.15,237713048,motorway,CA 37,,yes
+133,402049,38.141243,-122.232302,Solano,SR37-E,E,0.62,25030307,motorway,CA 37,,yes
+134,402050,38.140802,-122.221723,Solano,SR37-W,W,1.59,693100335,motorway_link,,,yes
+135,402061,37.356616,-122.06262,Santa Clara,SR85-S,S,0.31,848748039,motorway,CA 85,,yes
+136,402069,38.008132,-121.853402,Contra Costa,SR4-E,E,2.76,392868060,motorway,CA 4,,yes
+137,402072,37.893687,-122.066922,Contra Costa,I680-S,S,2.17,31537983,motorway,I 680,Senator Daniel E Boatwright Highway,yes
+138,402087,38.005137,-121.746302,Contra Costa,SR4-W,W,2.65,393710339,primary,,Main Street,
+139,402094,37.998546,-121.731333,Contra Costa,SR4-E,E,3.16,393710496,primary,,Main Street,yes
+140,402126,38.431917,-122.715812,Sonoma,US101-S,S,0.61,1390285880,motorway,US 101,Redwood Highway,yes
+141,402135,38.45231,-122.725972,Sonoma,US101-N,N,2.2,949584683,motorway,US 101,Redwood Highway,yes
+142,402139,37.961812,-122.510124,Marin,US101-S,S,3.17,25025836,motorway,US 101,Redwood Highway,yes
+143,402174,38.089554,-122.23111,Solano,I80-E,E,0.11,167541817,motorway,I 80,Dwight D. Eisenhower Highway,yes
+145,402518,38.015367,-122.179045,Contra Costa,SR4-E,E,1.28,674741285,motorway,CA 4,,yes
+146,402221,37.698534,-121.945474,Alameda,I580-W,W,1.47,394110912,motorway,I 580,Arthur H. Breed Junior Freeway,yes
+147,402238,38.150809,-122.216813,Solano,I80-W,W,3.77,1042836692,motorway,I 80,Dwight D. Eisenhower Highway,yes
+148,402241,38.402199,-121.915666,Solano,I80-E,E,1.18,1042894751,motorway,I 80,Dwight D. Eisenhower Highway,yes
+149,402247,38.430261,-121.879137,Solano,I80-W,W,2.25,441727426,motorway,I 80,Dwight D. Eisenhower Highway,yes
+151,402260,38.473363,-121.823474,Solano,I80-W,W,2.13,1042927738,motorway,I 80,Dwight D. Eisenhower Highway,yes
+152,402263,38.481036,-121.813375,Solano,I80-E,E,3.44,1001067965,motorway,I 80;CA 113,Dwight D. Eisenhower Highway,yes
+155,402294,36.92555,-121.547028,Santa Clara,US101-N,N,2.83,117809302,trunk,US 101,South Valley Freeway,yes
+156,402295,36.925548,-121.547247,Santa Clara,US101-S,S,2.4,36021848,trunk,US 101,South Valley Freeway,yes
+157,402302,36.980439,-121.55735,Santa Clara,US101-N,N,4.36,164778990,motorway,US 101,South Valley Freeway,yes
+159,402357,37.308845,-121.822499,Santa Clara,US101-S,S,5.02,157806285,motorway,US 101,Bayshore Freeway,yes
+160,402363,37.3588,-121.872094,Santa Clara,US101-S,S,0.12,28414034,motorway,US 101,Bayshore Freeway,yes
+161,402364,37.368104,-121.90788,Santa Clara,US101-N,N,0.29,157607510,motorway,US 101,Bayshore Freeway,yes
+162,402371,37.396611,-122.017518,Santa Clara,US101-S,S,0.31,867204830,motorway,US 101,Bayshore Freeway,yes
+164,402388,37.561364,-122.303829,San Mateo,US101-S,S,8.87,935419747,motorway,US 101,Bayshore Freeway,yes
+165,402413,38.045848,-122.127304,Solano,I680-S,S,5.84,52000448,motorway,I 680,Benicia-Martinez Bridge,yes
+166,402420,37.718211,-121.669346,Alameda,I580-E,E,3.21,94008284,motorway,I 580,Arthur H. Breed Junior Freeway,yes
+171,402480,37.842559,-122.25791,Alameda,SR24-W,W,1.42,281365724,secondary,,Claremont Avenue,yes
+173,402538,37.690839,-122.08497,Alameda,I580-W,W,3.41,931051109,motorway,I 580,Arthur H. Breed Junior Freeway,yes
+174,402560,37.856955,-122.497516,Marin,US101-S,S,6.36,985832533,motorway,US 101;CA 1,Redwood Highway,yes
+175,402567,37.878684,-122.514764,Marin,US101-N,N,4.4,28971598,motorway_link,,,yes
+176,402576,37.908462,-122.514293,Marin,US101-S,S,0.53,1185307295,motorway,US 101,Redwood Highway,yes
+178,402596,38.021163,-122.539241,Marin,US101-S,S,3.56,284602476,motorway,US 101,Redwood Highway,yes
+182,402624,38.1665,-122.579784,Marin,US101-S,S,0.53,727001359,motorway,US 101,Redwood Highway,yes
+184,402639,38.253469,-122.640313,Sonoma,US101-N,N,0.53,159938685,motorway,US 101;CA 116,Redwood Highway,yes
+185,402655,38.290757,-122.694521,Sonoma,US101-N,N,4.01,951652488,motorway,US 101;CA 116,Redwood Highway,yes
+186,402662,38.314143,-122.715249,Sonoma,US101-S,S,1.17,31450984,motorway,US 101;CA 116,Redwood Highway,yes
+187,402672,38.378426,-122.716347,Sonoma,US101-S,S,2.2,950281053,motorway,US 101,Redwood Highway,yes
+188,402673,38.392939,-122.71603,Sonoma,US101-N,N,0.1,123741508,motorway,US 101,Redwood Highway,yes
+190,402710,38.590526,-122.846097,Sonoma,US101-N,N,1.75,48046724,motorway,US 101,Redwood Highway,yes
+196,402746,38.729321,-122.941408,Sonoma,US101-N,N,1.58,28949361,motorway,US 101;CA 128,Redwood Highway,yes
+201,402797,37.535816,-121.932678,Alameda,I680-S,S,6.33,45472613,motorway,I 680,,yes
+202,402801,37.462951,-121.926164,Alameda,I880-S,S,0.66,394222115,motorway,I 880,Nimitz Freeway,yes
+203,402814,37.793423,-122.382858,San Francisco,I80-E,E,5.07,661905446,motorway,I 80,Dwight D. Eisenhower Highway,yes
+204,402827,37.799244,-122.376792,San Francisco,I80-W,W,2.71,8921938,motorway,I 80,Dwight D. Eisenhower Highway,yes
+205,402835,37.990254,-122.131651,Contra Costa,SR4-E,E,1.11,930189815,motorway,CA 4,,yes
+206,402836,37.991228,-122.086842,Contra Costa,SR4-W,W,1.4,119259905,motorway,CA 4,,yes
+207,403223,37.690595,-122.071617,Alameda,I580-E,E,3.53,123867381,motorway,I 580,Arthur H. Breed Junior Freeway,yes
+208,403227,37.701267,-121.864103,Alameda,I580-E,E,2.66,1342372968,motorway,I 580,Arthur H. Breed Junior Freeway,yes
+209,403228,37.701495,-121.864059,Alameda,I580-W,W,4.67,394165201,motorway,I 580,Arthur H. Breed Junior Freeway,yes
+210,403243,37.44688,-121.891367,Santa Clara,I680-S,S,1.56,156651840,motorway,I 680,Sinclair Freeway,yes
+211,403254,37.494191,-121.921904,Alameda,I680-S,S,4.22,4958479,motorway,I 680,,yes
+212,403280,37.827864,-122.267,Alameda,SR24-E,E,1.79,25007069,motorway,CA 24,Grove Shafter Freeway,yes
+213,403315,37.984333,-122.523212,Marin,US101-N,N,8.46,25025831,motorway,US 101,Redwood Highway,yes
+214,403318,37.453878,-122.28392,San Mateo,I280-N,N,1.58,27945479,motorway,I 280,Junipero Serra Freeway,yes
+215,403319,37.45368,-122.284145,San Mateo,I280-S,S,4.96,27945482,motorway,I 280,Junipero Serra Freeway,yes
+216,403320,37.556776,-122.38004,San Mateo,I280-N,N,0.75,929535567,motorway,I 280;CA 35,Junipero Serra Freeway,yes
+217,403321,37.556566,-122.380222,San Mateo,I280-S,S,1.15,930647119,motorway,I 280;CA 35,Junipero Serra Freeway,yes
+218,403323,37.596885,-122.420006,San Mateo,I280-N,N,1.49,27945619,motorway,I 280;CA 35,Junipero Serra Freeway,yes
+219,403324,37.596664,-122.420151,San Mateo,I280-S,S,2.25,183198751,motorway,I 280;CA 35,Junipero Serra Freeway,yes
+220,403337,37.57443,-121.885432,Alameda,I680-S,S,8.4,1055878242,motorway,I 680,,yes
+221,403349,37.655931,-121.900843,Alameda,I680-S,S,3.68,59252407,motorway,I 680,,yes
+222,403459,38.033749,-122.252063,Contra Costa,I80-W,W,1.23,23993308,motorway,I 80,Linus F. Claeys Freeway,yes
+223,403460,38.042353,-122.242,Contra Costa,I80-E,E,0.25,23993310,motorway,I 80,Linus F. Claeys Freeway,yes
+224,403471,37.06113,-122.004466,Santa Cruz,SR17-N,N,0.14,35826230,secondary,CA 17 Business,Granite Creek Road,
+225,403475,37.061194,-122.004672,Santa Cruz,SR17-S,S,1.62,733022530,motorway,CA 17,Santa Cruz Highway,yes
+228,404356,38.01582,-122.182661,Contra Costa,SR4-E,E,0.81,674741285,motorway,CA 4,,yes
+229,404365,37.141139,-121.98489,Santa Cruz,SR17-N,N,14.96,753868176,trunk,CA 17,Santa Cruz Highway,yes
+230,404434,37.265521,-121.98154,Santa Clara,SR85-N,N,0.07,95264987,motorway,CA 85,West Valley Freeway,yes
+231,404444,37.265311,-121.981694,Santa Clara,SR85-S,S,3.22,95264964,motorway,CA 85,West Valley Freeway,yes
+232,404448,37.241502,-121.772811,Santa Clara,SR85-S,S,0.18,23818708,motorway,CA 85,,yes
+233,404453,37.309236,-121.882418,Santa Clara,SR87-N,N,6.13,28433570,motorway,CA 87,Guadalupe Parkway,yes
+234,404520,37.689373,-122.390539,San Mateo,US101-N,N,3.06,217582797,motorway,US 101,Bayshore Freeway,yes
+235,404522,37.402071,-122.041627,Santa Clara,US101-N,N,1.01,509747347,motorway,US 101,Bayshore Freeway,yes
+236,404533,37.46526,-122.148841,San Mateo,US101-N,N,2.86,395446377,motorway,US 101,Bayshore Freeway,yes
+237,404585,37.406761,-122.009541,Santa Clara,SR237-E,E,0.27,550284600,motorway,CA 237,Southbay Freeway,yes
+238,404617,37.711252,-122.454834,San Francisco,I280-N,N,3.07,619535697,motorway,I 280,John F Foran Freeway,yes
+240,404694,37.895006,-122.069169,Contra Costa,I680-N,N,1.09,31537966,motorway,I 680,Senator Daniel E. Boatwright Highway,yes
+241,404727,38.005796,-122.083017,Contra Costa,I680-S,S,0.74,92107763,motorway,I 680,Senator Daniel E Boatwright Highway,yes
+242,405029,37.900628,-122.314601,Contra Costa,I580-E,E,1.25,928352115,motorway,I 580,John T. Knox Freeway,yes
+243,405034,37.900654,-122.314366,Contra Costa,I580-W,W,2.03,823408147,motorway,I 580,John T. Knox Freeway,yes
+244,405046,37.995155,-122.067865,Contra Costa,SR4-E,E,0.51,31154033,motorway,CA 4,,yes
+245,405275,38.022409,-121.962086,Contra Costa,SR4-W,W,1.54,928134906,motorway,CA 4,,yes
+246,405279,37.235009,-121.97043,Santa Clara,SR17-N,N,1.31,42397233,motorway,CA 17,,yes
+247,405281,37.235056,-121.970625,Santa Clara,SR17-S,S,2.93,155667053,motorway,CA 17,,yes
+248,405394,38.11891,-122.565434,Marin,US101-S,S,2.54,186406407,motorway,US 101,Redwood Highway,yes
+249,405586,37.140242,-121.984686,Santa Cruz,SR17-S,S,0.05,753868176,trunk,CA 17,Santa Cruz Highway,yes
+250,405679,37.490966,-122.217925,San Mateo,US101-N,N,0.46,392017178,motorway,US 101,Bayshore Freeway,yes
+251,405694,37.69074,-122.091842,Alameda,SR238-N,N,5.11,45311016,motorway,I 580,Arthur H. Breed Junior Freeway,yes
+252,405848,37.570051,-122.31293,San Mateo,US101-N,N,3.37,256787717,motorway,US 101,Bayshore Freeway,yes
+253,405900,37.676428,-122.388762,San Mateo,US101-S,S,0.57,671189603,motorway,US 101,Bayshore Freeway,yes
+254,406558,38.34072,-122.712778,Sonoma,US101-N,N,0.27,620247415,motorway,US 101,Redwood Highway,yes
+255,406688,37.627801,-122.121868,Alameda,SR92-E,E,0.68,928206628,motorway,CA 92,,yes
+256,406719,37.635671,-122.101773,Alameda,SR92-W,W,3.05,1051237741,motorway,CA 92,,yes
+257,406788,38.222236,-122.250404,Napa,SR12-E,E,4.69,268822653,trunk,CA 12,Jameson Canyon Road,yes
+258,406794,38.221322,-122.241749,Napa,SR12-W,W,3.46,268822653,trunk,CA 12,Jameson Canyon Road,yes
+259,407148,37.433665,-121.887868,Santa Clara,I680-N,N,1.72,123867452,motorway,I 680,Sinclair Freeway,yes
+260,407157,37.385475,-121.863839,Santa Clara,I680-N,N,3.33,28464666,motorway,I 680,Sinclair Freeway,yes
+262,407186,37.391614,-121.870798,Santa Clara,I680-S,S,0.98,28588888,motorway,I 680,Sinclair Freeway,yes
+263,407219,37.477603,-121.933204,Alameda,I880-N,N,7.36,1550062913,motorway,I 880,Nimitz Freeway,yes
+264,407323,37.396419,-122.068661,Santa Clara,SR85-N,N,4.09,367132269,motorway_link,,,yes
+265,407341,37.344713,-122.059766,Santa Clara,SR85-N,N,0.71,25029732,motorway,CA 85,,yes
+267,407439,37.188381,-121.690347,Santa Clara,US101-S,S,7.69,93539063,motorway,US 101,,yes
+268,407462,37.845783,-122.025397,Contra Costa,I680-N,N,2.97,31566930,motorway,I 680,Donald D Doyle Highway,yes
+269,407866,38.140013,-122.219315,Solano,I80-E,E,2.74,440415281,motorway,I 80,Dwight D. Eisenhower Highway,yes
+270,407992,37.85316,-122.221654,Alameda,SR24-E,E,4.95,736625330,motorway,CA 24,Grove Shafter Freeway,yes
+271,408138,37.794185,-122.264627,Alameda,I880-N,N,2.75,28393975,motorway,I 880,Nimitz Freeway,yes
+272,408142,37.639477,-122.090158,Alameda,I880-S,S,1.07,821385556,motorway,I 880,Nimitz Freeway,yes
+274,409306,37.833093,-122.481888,Marin,US101-N,N,1.15,26968355,motorway,US 101;CA 1,Redwood Highway,yes
+275,409478,38.208414,-122.186859,Solano,SR12-E,E,2.21,8726598,trunk,CA 12,Jameson Canyon Road,yes
+277,409525,37.362566,-121.917493,Santa Clara,SR87-N,N,6.69,850746591,motorway,CA 87,Guadalupe Freeway,yes
+278,409668,38.495094,-122.75456,Sonoma,US101-N,N,0.81,948580915,motorway,US 101,Redwood Highway,yes
+279,409724,38.480723,-122.734758,Sonoma,US101-S,S,2.1,948898631,motorway,US 101,Redwood Highway,yes
+280,409730,38.526731,-122.79106,Sonoma,US101-S,S,0.05,947239168,motorway,US 101,Redwood Highway,yes
+281,409924,37.040052,-121.576318,Santa Clara,US101-S,S,0.71,164553615,motorway,US 101,South Valley Freeway,yes
+282,409935,36.985208,-121.558865,Santa Clara,US101-S,S,3.07,118632670,motorway,US 101,South Valley Freeway,yes
+283,409941,37.097254,-121.604288,Santa Clara,US101-S,S,3.42,123741536,motorway,US 101,South Valley Freeway,yes
+284,409966,38.000002,-121.823153,Contra Costa,SR4-W,W,4.43,184361771,motorway,CA 4,,yes
+285,410097,37.175213,-121.675592,Santa Clara,US101-N,N,4.26,25463674,motorway,US 101,,yes
+286,410108,37.087426,-121.598455,Santa Clara,US101-N,N,2.5,164553620,motorway,US 101,South Valley Freeway,yes
+287,410142,37.225847,-121.741873,Santa Clara,US101-S,S,8.07,394381704,motorway,US 101,,yes
+288,410157,37.14532,-121.64531,Santa Clara,US101-S,S,0.82,499352726,motorway,US 101,South Valley Freeway,yes
+289,410504,38.545447,-122.806983,Sonoma,US101-N,N,2.83,48046744,motorway,US 101,Redwood Highway,yes
+290,410776,38.184915,-122.180511,Solano,I80-E,E,0.31,23646976,motorway,I 80,Dwight D. Eisenhower Highway,yes
+291,410808,38.349933,-121.988342,Solano,I80-W,W,0.33,1042559765,motorway,I 80,Dwight D. Eisenhower Highway,yes
+292,410829,38.190692,-122.169275,Solano,I80-W,W,2.64,47380082,motorway,I 80,Dwight D. Eisenhower Highway,yes
+293,411118,38.346594,-121.996132,Solano,I80-E,E,5.25,1193463538,motorway,I 80,Dwight D. Eisenhower Highway,yes
+294,411137,38.31073,-122.033429,Solano,I80-W,W,1.26,1042578369,motorway,I 80,Dwight D. Eisenhower Highway,yes
+295,411140,38.384759,-121.938422,Solano,I80-W,W,4.41,1554829490,motorway,I 80,Dwight D. Eisenhower Highway,yes
+296,412446,38.272572,-122.670792,Sonoma,US101-S,S,0.62,756499448,motorway,US 101;CA 116,Redwood Highway,yes
+297,412930,37.70065,-121.797311,Alameda,I580-E,E,5.31,119744073,motorway,I 580,Arthur H. Breed Junior Freeway,yes
+298,412950,37.700896,-121.797342,Alameda,I580-W,W,0.75,119744075,motorway,I 580,Arthur H. Breed Junior Freeway,yes
+299,413375,38.305495,-122.033692,Solano,I80-E,E,2.18,1042602125,motorway,I 80,Dwight D. Eisenhower Highway,yes
+300,413782,37.296128,-121.810444,Santa Clara,US101-N,N,6.67,394449801,motorway,US 101,Bayshore Freeway,yes
+301,413845,37.422887,-121.925747,Santa Clara,SR237-W,W,0.7,124952143,motorway,CA 237,Southbay Freeway,yes
+302,413985,37.534768,-121.934386,Alameda,I680-N,N,1.46,1118590008,motorway,I 680,,yes
+303,414035,38.019405,-121.924664,Contra Costa,SR4-E,E,6.65,124952145,motorway,CA 4,,yes
+304,414694,37.315051,-121.913497,Santa Clara,I280-N,N,5.76,942089751,motorway,I 280,Sinclair Freeway,yes
+305,414707,37.996513,-121.787786,Contra Costa,SR4-E,E,5.0,1362248093,motorway,CA 4,,yes

@@ -14,6 +14,8 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from traffic_density.features import FEATURE_NAMES, HORIZONS
 from traffic_density.stid import target_calendar
+from traffic_density.option4.contracts import mapping_digest
+from traffic_density.pems_ingest import load_sensor_mapping
 
 
 def read_sensor_mapping(path: Path | None, sensors: int) -> list[dict]:
@@ -43,6 +45,7 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=ROOT / "artifacts/stid_lite")
     parser.add_argument("--output", type=Path, default=ROOT / "artifacts/stid_hybrid.npz")
     parser.add_argument("--mapping", type=Path, default=None)
+    parser.add_argument('--graph', type=Path, help='Model graph CSV, required for 12 horizons')
     args = parser.parse_args()
     folder = args.output_dir
     base, head = folder / "stid_lite.pt", folder / "density_head.pt"
@@ -53,17 +56,24 @@ def main():
     model, extra = [torch.load(p, map_location="cpu", weights_only=True) for p in (base, head)]
     m, e = model["metadata"], extra["metadata"]
     sensors = int(m["dataset_shape"][1])
+    horizons = tuple(cfg["horizons_steps"])
+    full = horizons == tuple(range(1, 13))
+    if horizons not in (HORIZONS, tuple(range(1, 13))) or (full and not (args.mapping and args.graph)):
+        raise ValueError("12 horizons require the ordered station mapping and model graph")
     if (m["feature_names"] != list(FEATURE_NAMES) or e["base_sha256"] != cfg["base_sha256"]
-            or cfg["horizons_steps"] != list(HORIZONS) or e["horizons_steps"] != list(HORIZONS)
+            or e["horizons_steps"] != list(horizons)
             or m["sensor_order"] != list(range(sensors))
-            or int(e["dataset_shape"][1]) != sensors or len(cfg["rules"]) != len(HORIZONS)):
+            or int(e["dataset_shape"][1]) != sensors or len(cfg["rules"]) != len(horizons)):
         raise ValueError("Incompatible feature or horizon contract")
     weights = {k: t.numpy() for k, t in model["state_dict"].items()}
     weights.update({"head."+k: t.numpy() for k, t in extra["state_dict"].items()})
     metadata = {k: cfg[k] for k in ("base_sha256","density_head_sha256","horizons_steps","floor_mph","rules")}
-    metadata.update(format="stid-hybrid-1", density_scale=e["scale"], feature_names=m["feature_names"],
+    metadata.update(format="stid-hybrid-2" if full else "stid-hybrid-1", density_scale=e["scale"], feature_names=m["feature_names"],
                     dataset_shape=m["dataset_shape"],
                     sensor_mapping=read_sensor_mapping(args.mapping, sensors))
+    if full:
+        metadata["mapping_hash"] = mapping_digest(load_sensor_mapping(args.mapping, sensors))
+        metadata["graph_sha256"] = hashlib.sha256(args.graph.read_bytes()).hexdigest()
     target = args.output
     target.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(target, metadata=json.dumps(metadata), mean=np.float32(m["feature_mean"]),
