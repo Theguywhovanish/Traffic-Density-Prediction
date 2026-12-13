@@ -4,6 +4,7 @@
 logs/
 tests/
 *.zip
+data/geo/large_st/
 artifacts/metrics.json
 .git/
 shared/

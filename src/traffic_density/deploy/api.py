@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import csv
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -12,14 +13,17 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from traffic_density.deploy.geography import coordinate_summary, load_sensor_coordinates
 from traffic_density.deploy.storage import db_connection, rows_as_dict
 
 app = FastAPI(title="PEMS04 Lambda Traffic Density", version="1.0.0")
 SHARED = Path(os.getenv("SHARED_DIR", "/shared"))
 DASHBOARD = Path(os.getenv("DASHBOARD_PATH", "/app/stack/dashboard.html"))
 DISTANCE = Path(os.getenv("DISTANCE_PATH", "/app/data/raw/distance.csv"))
+COORDINATES = Path(os.getenv("COORDINATES_PATH", "/app/data/geo/sensor_coordinates.csv"))
 REPLAY_STATUS = SHARED / "replay_status.json"
 REPLAY_CONTROL = SHARED / "replay_control.json"
+SUPPORTED_DENSITY_HORIZONS = (15, 30, 60)
 
 
 class ReplayControlUpdate(BaseModel):
@@ -53,6 +57,12 @@ def sensor_edges() -> list[dict]:
             for row in csv.DictReader(fp)
             if 0 <= int(row["from"]) < 307 and 0 <= int(row["to"]) < 307
         ]
+
+
+@lru_cache(maxsize=1)
+def sensor_coordinates() -> list[dict]:
+    """Read a sensor-ID crosswalk; coordinates are never inferred by row order."""
+    return load_sensor_coordinates(COORDINATES)
 
 
 def load_batch_baseline(sensor: int, weekday: int, hour: int) -> dict | None:
@@ -142,6 +152,98 @@ def network():
             nodes = rows_as_dict(cur)
     return {"step": step, "event_time": event_time, "nodes": nodes,
             "edges": sensor_edges()}
+
+
+@app.get("/api/geo/network")
+def geographic_network(horizon_min: int = Query(15, ge=5, le=60)):
+    """Join the latest replay tick and density-only forecasts to map coordinates."""
+    if horizon_min % 5:
+        raise HTTPException(422, detail="horizon_min must be a multiple of 5")
+    try:
+        coordinates = sensor_coordinates()
+    except FileNotFoundError as exc:
+        raise HTTPException(503, detail="Sensor coordinate crosswalk is unavailable") from exc
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, detail=f"Sensor coordinate crosswalk is invalid: {exc}") from exc
+
+    with db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT step,event_time,MAX(received_at) OVER () FROM observations ORDER BY step DESC LIMIT 1")
+            latest = cur.fetchone()
+            observations = {}
+            forecasts = {}
+            if latest is not None:
+                step, event_time, received_at = latest
+                cur.execute("""
+                    SELECT sensor_id,flow,occupancy,speed,density,synthetic
+                    FROM observations WHERE step=%s ORDER BY sensor_id
+                """, (step,))
+                observations = {row["sensor_id"]: row for row in rows_as_dict(cur)}
+                if horizon_min in SUPPORTED_DENSITY_HORIZONS:
+                    cur.execute("""
+                        SELECT sensor_id,target_step,predicted_density
+                        FROM forecasts WHERE origin_step=%s AND horizon_min=%s
+                        ORDER BY sensor_id
+                    """, (step, horizon_min))
+                    forecasts = {row["sensor_id"]: row for row in rows_as_dict(cur)}
+            else:
+                step = event_time = received_at = None
+
+    nodes = []
+    for coordinate in coordinates:
+        sensor_id = coordinate["sensor_id"]
+        observation = observations.get(sensor_id)
+        forecast = forecasts.get(sensor_id)
+        node = {
+            **coordinate,
+            "telemetry_available": observation is not None,
+            "telemetry_status": "available" if observation is not None else "no_telemetry",
+            "quality_status": "observed_replay" if observation is not None else "no_telemetry",
+            "quality_provenance_available": False,
+            "flow": observation.get("flow") if observation else None,
+            "occupancy": observation.get("occupancy") if observation else None,
+            "speed": observation.get("speed") if observation else None,
+            "density": observation.get("density") if observation else None,
+            "synthetic": observation.get("synthetic") if observation else None,
+            "forecast": None,
+        }
+        if forecast is not None:
+            target_time = None
+            try:
+                source_time = datetime.fromisoformat(str(event_time).replace("Z", "+00:00"))
+                target_time = (source_time + timedelta(minutes=horizon_min)).isoformat()
+            except (TypeError, ValueError):
+                pass
+            node["forecast"] = {
+                "metric": "density",
+                "value": forecast["predicted_density"],
+                "origin_step": step,
+                "target_step": forecast["target_step"],
+                "horizon_min": horizon_min,
+                "target_time": target_time,
+            }
+        nodes.append(node)
+
+    summary = coordinate_summary(coordinates)
+    sensors_with_telemetry = sum(node["telemetry_available"] for node in nodes)
+    summary["mapped_sensors_with_telemetry"] = sensors_with_telemetry
+    summary["mapped_sensors_without_telemetry"] = len(nodes) - sensors_with_telemetry
+    summary["sensors_with_telemetry"] = len(observations)
+    summary["sensors_without_telemetry"] = summary["total_sensors"] - len(observations)
+    return {
+        "step": step,
+        "event_time": event_time,
+        "last_received_at": received_at,
+        "nodes": nodes,
+        "summary": summary,
+        "coordinate_status": "candidate_crosswalk",
+        "forecast_capability": {
+            "metrics": ["density"],
+            "horizons_min": list(SUPPORTED_DENSITY_HORIZONS),
+            "requested_horizon_min": horizon_min,
+            "available_for_requested_horizon": horizon_min in SUPPORTED_DENSITY_HORIZONS,
+        },
+    }
 
 
 @app.get("/api/metrics")

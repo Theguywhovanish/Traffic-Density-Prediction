@@ -10,6 +10,7 @@ x-app: &app
     KAFKA_TOPIC: pems04.sensor_ticks
     DATABASE_URL: postgresql://traffic:traffic_demo@postgres:5432/traffic
     DISTANCE_PATH: /app/data/raw/distance.csv
+    COORDINATES_PATH: /app/data/geo/sensor_coordinates.csv
     DATA_PATH: /app/data/raw/pems04.npz
     MODEL_PATH: /app/artifacts/model.joblib
     SHARED_DIR: /shared
@@ -142,6 +143,7 @@ services:
     volumes:
       - shared:/shared
       - ./data/raw:/app/data/raw:ro
+      - ./data/geo:/app/data/geo:ro
       - ./stack/dashboard.html:/app/stack/dashboard.html:ro
     depends_on:
       postgres:

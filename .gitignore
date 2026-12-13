@@ -6,5 +6,13 @@ logs/
 artifacts/*.joblib
 artifacts/*.json
 data/raw/*.zip
+data/raw/pems_realtime/
+data/pems_crawler.sqlite3
+data/geo/large_st/
+data/geo/pems04_large_st_match_candidates.csv
+data/geo/crosswalk_match_report.json
+data/geo/sensor_coordinates.csv
 data/processed/
+storage/pems/
+logs/pems_crawler.log
 RUN_RESULTS.md

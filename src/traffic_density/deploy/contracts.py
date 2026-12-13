@@ -28,8 +28,39 @@ def build_tick(raw: np.ndarray, step: int, scenario: str | None = None) -> dict[
     }
 
 
-def tick_to_array(event: dict, expected_sensors: int = 307) -> np.ndarray:
-    if event.get("source") != "PEMS04" or event.get("version") != 1:
+def build_partial_tick(raw: np.ndarray, step: int, scenario: str | None = None) -> dict[str, Any]:
+    """Build schema v2; missing measurements become JSON null, never NaN."""
+    values = np.asarray(raw, dtype=np.float64)
+    if values.ndim != 2 or values.shape[1] != 3:
+        raise ValueError("Expected one tick with shape [sensor,3]")
+    records = []
+    for sensor_id, row in enumerate(values):
+        fields: dict[str, Any] = {"sensor_id": int(sensor_id)}
+        for index, name in enumerate(("flow", "occupancy", "speed")):
+            value = float(row[index])
+            if not np.isfinite(value):
+                fields[name] = None
+            else:
+                if name == "flow" and value < 0:
+                    raise ValueError("Flow cannot be negative")
+                if name == "occupancy" and not 0 <= value <= 1:
+                    raise ValueError("Occupancy must be within [0,1]")
+                if name == "speed" and value <= 0:
+                    raise ValueError("Speed must be positive when observed")
+                fields[name] = value
+        records.append(fields)
+    return {"version": 2, "source": "PEMS04", "step": int(step),
+            "timestamp": TrafficData.timestamp(int(step)), "scenario": scenario,
+            "observations": records}
+
+
+def tick_to_partial_array(event: dict, expected_sensors: int = 307) -> tuple[np.ndarray, np.ndarray]:
+    """Parse v1/v2 events to [sensor,channel] values and an observed mask.
+
+    Version 1 remains strict and backward compatible. Version 2 maps null to
+    internal NaN; callers must clean or retain it before JSON serialization.
+    """
+    if event.get("source") != "PEMS04" or event.get("version") not in (1, 2):
         raise ValueError("Unsupported event source/schema version")
     if not isinstance(event.get("step"), int) or event["step"] < 0:
         raise ValueError("Invalid timestamp step")
@@ -38,18 +69,37 @@ def tick_to_array(event: dict, expected_sensors: int = 307) -> np.ndarray:
     observations = event.get("observations")
     if not isinstance(observations, list) or len(observations) != expected_sensors:
         raise ValueError(f"Expected exactly {expected_sensors} sensor readings")
-    data = np.empty((expected_sensors, 3), dtype=np.float32)
-    seen = set()
+    data = np.full((expected_sensors, 3), np.nan, dtype=np.float32)
+    seen: set[int] = set()
     for record in observations:
-        sid = record["sensor_id"]
+        sid = record.get("sensor_id")
         if not isinstance(sid, int) or sid < 0 or sid >= expected_sensors or sid in seen:
             raise ValueError("Invalid or duplicated sensor ID")
         seen.add(sid)
-        data[sid] = [float(record["flow"]), float(record["occupancy"]), float(record["speed"])]
-    if (not np.isfinite(data).all() or (data[:, 0] < 0).any()
-            or (data[:, 2] <= 0).any() or (data[:, 1] < 0).any()
-            or (data[:, 1] > 1).any()):
-        raise ValueError("Sensor measurement out of range")
+        for channel, name in enumerate(("flow", "occupancy", "speed")):
+            value = record.get(name)
+            if value is None:
+                if event["version"] == 1:
+                    raise ValueError(f"Version 1 event is missing {name} for sensor {sid}")
+                continue
+            value = float(value)
+            if not np.isfinite(value):
+                raise ValueError("Non-finite event values must be encoded as null")
+            if name == "flow" and value < 0:
+                raise ValueError("Flow cannot be negative")
+            if name == "occupancy" and not 0 <= value <= 1:
+                raise ValueError("Occupancy must be within [0,1]")
+            if name == "speed" and value <= 0:
+                raise ValueError("Speed must be positive when observed")
+            data[sid, channel] = value
+    mask = np.isfinite(data)
+    return data, mask
+
+
+def tick_to_array(event: dict, expected_sensors: int = 307) -> np.ndarray:
+    data, mask = tick_to_partial_array(event, expected_sensors)
+    if not mask.all():
+        raise ValueError("Incomplete sensor tick; run the causal cleaner before the density predictor")
     return data
 
 
