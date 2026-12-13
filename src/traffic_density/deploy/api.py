@@ -102,6 +102,7 @@ def status():
             cur.execute("SELECT COUNT(*), COUNT(absolute_error) FROM forecasts")
             total, verified = cur.fetchone()
     return {
+        "model": "STID Hybrid" if os.getenv("MODEL_PATH", "").endswith(".npz") else "Ridge",
         "dataset": "PEMS04", "target": "estimated_density_veh_per_mile",
         "sensor_observations": obs_count, "last_step": latest_step,
         "last_event_time": latest_event_time, "last_received_at": last_received_at,

@@ -1,0 +1,101 @@
+{
+  "metadata": {
+    "base_sha256": "687026e6e904227c88f39e7bc4db8a81e8eff5d276eb8086e205394d6d9cac5a",
+    "scale": 41.04944609332716,
+    "seed": 42,
+    "horizons_steps": [
+      3,
+      6,
+      12
+    ],
+    "best_epoch": 12,
+    "validation_rmse": [
+      14.879518508911133,
+      14.08987045288086,
+      13.90338134765625,
+      13.777746200561523,
+      13.767208099365234,
+      13.787389755249023,
+      13.820697784423828,
+      13.71513843536377,
+      13.658226013183594,
+      13.686904907226562,
+      13.649371147155762,
+      13.606368064880371
+    ],
+    "train_origins": 1000,
+    "test_origins": 2537
+  },
+  "speed_floor_mph": 3.0,
+  "scores": {
+    "direct": {
+      "15min": {
+        "mae_veh_per_mile": 5.7272,
+        "rmse_veh_per_mile": 11.4294,
+        "persistence_mae": 6.2702,
+        "persistence_rmse": 12.874,
+        "mae_improvement_pct": 8.66
+      },
+      "30min": {
+        "mae_veh_per_mile": 6.5507,
+        "rmse_veh_per_mile": 13.8966,
+        "persistence_mae": 8.2034,
+        "persistence_rmse": 17.2887,
+        "mae_improvement_pct": 20.15
+      },
+      "60min": {
+        "mae_veh_per_mile": 7.8159,
+        "rmse_veh_per_mile": 16.4017,
+        "persistence_mae": 11.9469,
+        "persistence_rmse": 23.8657,
+        "mae_improvement_pct": 34.58
+      }
+    },
+    "ratio": {
+      "15min": {
+        "mae_veh_per_mile": 5.6085,
+        "rmse_veh_per_mile": 17.6736,
+        "persistence_mae": 6.2702,
+        "persistence_rmse": 12.874,
+        "mae_improvement_pct": 10.55
+      },
+      "30min": {
+        "mae_veh_per_mile": 6.4331,
+        "rmse_veh_per_mile": 15.6141,
+        "persistence_mae": 8.2034,
+        "persistence_rmse": 17.2887,
+        "mae_improvement_pct": 21.58
+      },
+      "60min": {
+        "mae_veh_per_mile": 7.689,
+        "rmse_veh_per_mile": 17.5475,
+        "persistence_mae": 11.9469,
+        "persistence_rmse": 23.8657,
+        "mae_improvement_pct": 35.64
+      }
+    },
+    "ratio_train_speed_floor": {
+      "15min": {
+        "mae_veh_per_mile": 5.5758,
+        "rmse_veh_per_mile": 12.5946,
+        "persistence_mae": 6.2702,
+        "persistence_rmse": 12.874,
+        "mae_improvement_pct": 11.07
+      },
+      "30min": {
+        "mae_veh_per_mile": 6.4229,
+        "rmse_veh_per_mile": 14.666,
+        "persistence_mae": 8.2034,
+        "persistence_rmse": 17.2887,
+        "mae_improvement_pct": 21.71
+      },
+      "60min": {
+        "mae_veh_per_mile": 7.6819,
+        "rmse_veh_per_mile": 17.1728,
+        "persistence_mae": 11.9469,
+        "persistence_rmse": 23.8657,
+        "mae_improvement_pct": 35.7
+      }
+    }
+  }
+}

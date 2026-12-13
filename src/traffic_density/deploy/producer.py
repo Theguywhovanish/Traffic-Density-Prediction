@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from collections import deque
 import json
+
+import numpy as np
+
+from traffic_density.cleaning import clean_tick, load_verified_topology
 import logging
 import math
 import os
@@ -20,13 +25,15 @@ LOG = logging.getLogger("stack.producer")
 
 def replay_messages(raw, start_step: int, ticks: int | None, scenario_tick: int = -1,
                     scenario_duration: int = 6, scenario_sensors: tuple[int, ...] = (0, 100, 200),
-                    repeat_dataset: bool = False, include_warmup: bool = True):
+                    repeat_dataset: bool = False, include_warmup: bool = True,
+                    missing_tick: int = -1, topology=None):
     """Generator also used by tests; the first 12 ticks are history warm-up."""
     if (start_step < LOOKBACK or (ticks is not None and ticks <= 0)
             or (ticks is not None and not repeat_dataset and start_step + ticks > raw.shape[0])):
         raise ValueError("Invalid replay boundaries")
     step = start_step - LOOKBACK if include_warmup else start_step
     stop_step = None if ticks is None else start_step + ticks
+    prior = deque(maxlen=6)
     while stop_step is None or step < stop_step:
         source_step = step % raw.shape[0] if repeat_dataset else step
         reading = raw[source_step].copy()
@@ -39,7 +46,20 @@ def replay_messages(raw, start_step: int, ticks: int | None, scenario_tick: int 
                 reading[sensor, 1] = min(1., reading[sensor, 1] + .15)
                 reading[sensor, 2] *= 0.45
             scenario = "SYNTHETIC_INCIDENT"
-        yield build_tick(reading, step, scenario=scenario)
+        if missing_tick >= 0 and step == start_step + missing_tick:
+            reading[0, 0] = np.nan
+            scenario = "SYNTHETIC_MISSING_FLOW"
+        original = reading[:, 0].copy()
+        if not np.isfinite(original).all():
+            result = clean_tick(reading, step,
+                                np.array([v for _, v in prior]).reshape(-1, len(original)),
+                                np.array([t for t, _ in prior]), topology=topology)
+            event = build_tick(result.values, step, scenario=scenario)
+            event["imputation_provenance"] = result.provenance
+        else:
+            event = build_tick(reading, step, scenario=scenario)
+        prior.append((step, original))
+        yield event
         step += 1
 
 
@@ -153,7 +173,9 @@ def run() -> None:
     for event in replay_messages(traffic.raw, start, None if repeat_dataset else ticks,
                                  scenario_tick, scenario_duration, scenario_ids,
                                  repeat_dataset=repeat_dataset,
-                                 include_warmup=include_warmup):
+                                 include_warmup=include_warmup,
+                                 missing_tick=int(os.getenv("DEMO_MISSING_TICK", "-1")),
+                                 topology=load_verified_topology(os.getenv("JUNCTION_TOPOLOGY"), traffic.sensors)):
         source_step = event["step"] % traffic.steps
         if (repeat_dataset and previous_source_step is not None and source_step < previous_source_step
                 and event["step"] != loop_started_step):
@@ -162,6 +184,8 @@ def run() -> None:
             loop_started_at = datetime.now(timezone.utc).isoformat()
             LOG.info("REPLAY LOOP START loop=%d step=%d source_step=%d",
                      loop_count, event["step"], source_step)
+        if event.get("imputation_provenance"):
+            LOG.info("Cleaned missing flow: %s", event["imputation_provenance"])
         producer.send(topic, key=str(event["step"]).encode(), value=event).get(timeout=30)
         sent += 1
         LOG.info("EMIT step=%s time=%s sensors=%d scenario=%s", event["step"],

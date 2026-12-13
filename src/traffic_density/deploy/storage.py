@@ -48,9 +48,10 @@ def commit_tick(conn, event: dict[str, Any], data: np.ndarray,
     """Upsert raw events and forecasts, then verify forecasts maturing now."""
     step, stamp = event["step"], event["timestamp"]
     density = estimate_density(data[:, 0], data[:, 2])
+    repaired = {row["sensor_id"] for row in event.get("imputation_provenance", [])}
     rows = [
         (step, int(i), stamp, float(row[0]), float(row[1]), float(row[2]),
-         float(density[i]), bool(event.get("scenario")))
+         float(density[i]), bool(event.get("scenario")) if not repaired else i in repaired)
         for i, row in enumerate(data)
     ]
     with conn.transaction():
@@ -79,7 +80,7 @@ def commit_tick(conn, event: dict[str, Any], data: np.ndarray,
                 """, forecast_rows)
             cur.execute("""
                 UPDATE forecasts AS p SET
-                    absolute_error = ABS(p.predicted_density - o.density)
+                    absolute_error = CASE WHEN o.synthetic THEN NULL ELSE ABS(p.predicted_density - o.density) END
                 FROM observations AS o
                 WHERE p.target_step = o.step AND p.sensor_id = o.sensor_id AND o.step = %s
             """, (step,))

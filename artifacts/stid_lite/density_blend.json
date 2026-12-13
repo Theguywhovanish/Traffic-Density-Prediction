@@ -1,0 +1,175 @@
+{
+  "base_sha256": "687026e6e904227c88f39e7bc4db8a81e8eff5d276eb8086e205394d6d9cac5a",
+  "density_head_sha256": "8e8735be811d935b249f3a6833dec516b408c566cca092d0005a84954fb6d5cd",
+  "floor_mph": 3.0,
+  "horizons_steps": [
+    3,
+    6,
+    12
+  ],
+  "rules": [
+    {
+      "threshold_mph": 10,
+      "low_weight": 1.0,
+      "high_weight": 0.5
+    },
+    {
+      "threshold_mph": 60,
+      "low_weight": 1.0,
+      "high_weight": 0.25
+    },
+    {
+      "threshold_mph": 60,
+      "low_weight": 1.0,
+      "high_weight": 0.5
+    }
+  ],
+  "validation": {
+    "origins": 2537,
+    "metrics": {
+      "floored_ratio": {
+        "15min": {
+          "mae_veh_per_mile": 5.3391,
+          "rmse_veh_per_mile": 13.3371,
+          "persistence_mae": 5.8926,
+          "persistence_rmse": 12.1509,
+          "mae_improvement_pct": 9.39
+        },
+        "30min": {
+          "mae_veh_per_mile": 6.1128,
+          "rmse_veh_per_mile": 14.8814,
+          "persistence_mae": 7.6106,
+          "persistence_rmse": 16.3401,
+          "mae_improvement_pct": 19.68
+        },
+        "60min": {
+          "mae_veh_per_mile": 7.28,
+          "rmse_veh_per_mile": 17.0578,
+          "persistence_mae": 10.9784,
+          "persistence_rmse": 22.6583,
+          "mae_improvement_pct": 33.69
+        }
+      },
+      "direct": {
+        "15min": {
+          "mae_veh_per_mile": 5.4563,
+          "rmse_veh_per_mile": 11.0782,
+          "persistence_mae": 5.8926,
+          "persistence_rmse": 12.1509,
+          "mae_improvement_pct": 7.4
+        },
+        "30min": {
+          "mae_veh_per_mile": 6.2073,
+          "rmse_veh_per_mile": 13.5111,
+          "persistence_mae": 7.6106,
+          "persistence_rmse": 16.3401,
+          "mae_improvement_pct": 18.44
+        },
+        "60min": {
+          "mae_veh_per_mile": 7.4077,
+          "rmse_veh_per_mile": 16.1341,
+          "persistence_mae": 10.9784,
+          "persistence_rmse": 22.6583,
+          "mae_improvement_pct": 32.53
+        }
+      },
+      "blend": {
+        "15min": {
+          "mae_veh_per_mile": 5.1611,
+          "rmse_veh_per_mile": 10.9435,
+          "persistence_mae": 5.8926,
+          "persistence_rmse": 12.1509,
+          "mae_improvement_pct": 12.41
+        },
+        "30min": {
+          "mae_veh_per_mile": 5.9507,
+          "rmse_veh_per_mile": 13.4571,
+          "persistence_mae": 7.6106,
+          "persistence_rmse": 16.3401,
+          "mae_improvement_pct": 21.81
+        },
+        "60min": {
+          "mae_veh_per_mile": 7.1515,
+          "rmse_veh_per_mile": 16.0839,
+          "persistence_mae": 10.9784,
+          "persistence_rmse": 22.6583,
+          "mae_improvement_pct": 34.86
+        }
+      }
+    }
+  },
+  "test": {
+    "origins": 2537,
+    "metrics": {
+      "floored_ratio": {
+        "15min": {
+          "mae_veh_per_mile": 5.5758,
+          "rmse_veh_per_mile": 12.5946,
+          "persistence_mae": 6.2702,
+          "persistence_rmse": 12.874,
+          "mae_improvement_pct": 11.07
+        },
+        "30min": {
+          "mae_veh_per_mile": 6.4229,
+          "rmse_veh_per_mile": 14.666,
+          "persistence_mae": 8.2034,
+          "persistence_rmse": 17.2887,
+          "mae_improvement_pct": 21.71
+        },
+        "60min": {
+          "mae_veh_per_mile": 7.6819,
+          "rmse_veh_per_mile": 17.1728,
+          "persistence_mae": 11.9469,
+          "persistence_rmse": 23.8657,
+          "mae_improvement_pct": 35.7
+        }
+      },
+      "direct": {
+        "15min": {
+          "mae_veh_per_mile": 5.7272,
+          "rmse_veh_per_mile": 11.4294,
+          "persistence_mae": 6.2702,
+          "persistence_rmse": 12.874,
+          "mae_improvement_pct": 8.66
+        },
+        "30min": {
+          "mae_veh_per_mile": 6.5507,
+          "rmse_veh_per_mile": 13.8966,
+          "persistence_mae": 8.2034,
+          "persistence_rmse": 17.2887,
+          "mae_improvement_pct": 20.15
+        },
+        "60min": {
+          "mae_veh_per_mile": 7.8159,
+          "rmse_veh_per_mile": 16.4017,
+          "persistence_mae": 11.9469,
+          "persistence_rmse": 23.8657,
+          "mae_improvement_pct": 34.58
+        }
+      },
+      "blend": {
+        "15min": {
+          "mae_veh_per_mile": 5.4412,
+          "rmse_veh_per_mile": 11.2643,
+          "persistence_mae": 6.2702,
+          "persistence_rmse": 12.874,
+          "mae_improvement_pct": 13.22
+        },
+        "30min": {
+          "mae_veh_per_mile": 6.3143,
+          "rmse_veh_per_mile": 13.8515,
+          "persistence_mae": 8.2034,
+          "persistence_rmse": 17.2887,
+          "mae_improvement_pct": 23.03
+        },
+        "60min": {
+          "mae_veh_per_mile": 7.582,
+          "rmse_veh_per_mile": 16.3648,
+          "persistence_mae": 11.9469,
+          "persistence_rmse": 23.8657,
+          "mae_improvement_pct": 36.54
+        }
+      }
+    }
+  }
+}

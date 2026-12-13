@@ -41,7 +41,7 @@ th{color:#adc3df;font-weight:600}.muted{color:var(--muted)}.ok{color:var(--mint)
 @media(max-width:600px){header{padding:20px}main{padding:0 12px;margin:16px auto}.panel{padding:13px}.card{padding:14px}}
 </style>
 </head><body>
-<header><h1>PEMS04 · Lambda Traffic Monitor</h1><p>Accelerated replay of historical detector data · Kafka → Spark → forecasts · not current roadway telemetry</p></header>
+<header><h1>PEMS04 · Lambda Traffic Monitor</h1><p id="modelLabel"></p><p>Accelerated replay of historical detector data · Kafka → Spark → forecasts · not current roadway telemetry</p></header>
 <main>
 <div class="cards">
 <div class="card">Sensor observations<strong id="obs">—</strong><span class="sub">Persisted in PostgreSQL</span></div>
@@ -218,6 +218,7 @@ async function saveReplayDelay(){
 }
 async function refresh(){if(refreshing)return;refreshing=true;try{
   const horizon=Number($('mapHorizon').value);const [s,m,net,geoResult]=await Promise.all([get('/api/status'),get('/api/metrics'),get('/api/network'),get(`/api/geo/network?horizon_min=${horizon}`).then(data=>({data})).catch(error=>({error:error.message}))]);
+  $('modelLabel').textContent='Density model · '+s.model+' · +15 / +30 / +60 min';
   $('obs').textContent=n(s.sensor_observations);$('pred').textContent=n(s.forecasts);
   $('verified').textContent=n(s.verified_forecasts);$('batch').textContent=s.batch_ready?'READY':'WAITING';
   $('batch').className=s.batch_ready?'ok':'warn';

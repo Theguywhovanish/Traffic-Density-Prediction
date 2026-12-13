@@ -14,9 +14,15 @@ from traffic_density.features import FEATURE_NAMES, HORIZONS, LOOKBACK, feature_
 
 class StatefulForecaster:
     def __init__(self, model_path: str | Path, distance_path: str | Path, sensors: int = 307):
-        loaded = joblib.load(model_path)  # only load the trusted, bundled model
-        self.model = loaded["estimator"]
-        self.metadata = loaded["metadata"]
+        self.hybrid = Path(model_path).suffix == ".npz"
+        if self.hybrid:
+            from .hybrid import HybridDensity
+            self.model = HybridDensity(model_path)
+            self.metadata = self.model.metadata
+        else:
+            loaded = joblib.load(model_path)  # only load the trusted, bundled model
+            self.model = loaded["estimator"]
+            self.metadata = loaded["metadata"]
         if (self.metadata["feature_names"] != list(FEATURE_NAMES)
                 or self.metadata["dataset_shape"][1] != sensors
                 or self.metadata["horizons_steps"] != list(HORIZONS)):
@@ -47,4 +53,6 @@ class StatefulForecaster:
         density = estimate_density(window[:, :, 0], window[:, :, 2])
         sample = TrafficData(raw=window, density=density, neighbors=self.neighbors)
         X = feature_matrix(sample, LOOKBACK, time_step_override=step)
+        if self.hybrid:
+            return self.model.predict(X, step)
         return np.maximum(self.model.predict(X), 0.0).astype(np.float32)

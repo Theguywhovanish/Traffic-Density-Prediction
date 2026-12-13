@@ -44,7 +44,7 @@ class VerifiedTopology(list[dict[str, Any]]):
 def load_verified_topology(path: str | Path | None, sensors: int) -> VerifiedTopology:
     """Load user-verified junction constraints; arbitrary distance edges are rejected."""
     if path is None:
-        return []
+        return VerifiedTopology([], "")
     path = Path(path)
     payload = json.loads(path.read_text(encoding="utf-8"))
     if payload.get("verified") is not True or not payload.get("source"):
@@ -149,12 +149,11 @@ def clean_tick(raw: np.ndarray, tick: int, history_flow: np.ndarray,
                     prior_values[branch] = max(0.0, float(raw[entry, 0]) * float(ratio))
                     eligible[branch] = True
 
-    # Include all missing nodes so conservation equations can recover a node
-    # with no temporal prior; zero is only its weak regularization center.
-    solve_nodes = missing.copy()
+    # Only sensors in reviewed equations participate in the solve.
+    members_in_graph = {sid for j in junctions for sid in j["incoming"] + j["outgoing"]}
+    solve_nodes = [sid for sid in missing if sid in members_in_graph]
     solved = False
     solved_nodes: set[int] = set()
-    used_junctions: list[str] = []
     junction_sources: dict[int, set[str]] = {}
     if len(solve_nodes) and junctions:
         node_ix = {int(sid): ix for ix, sid in enumerate(solve_nodes)}
@@ -175,7 +174,6 @@ def clean_tick(raw: np.ndarray, tick: int, history_flow: np.ndarray,
             if np.any(row):
                 equations.append(row)
                 rhs.append(-known_sum)
-                used_junctions.append(junction["id"])
                 for sid, coeff in members:
                     if coeff and sid in node_ix:
                         junction_sources.setdefault(sid, set()).add(junction["id"])
@@ -183,8 +181,13 @@ def clean_tick(raw: np.ndarray, tick: int, history_flow: np.ndarray,
             matrix = np.stack(equations)
             target = np.asarray(rhs)
             prior_vector = np.nan_to_num(prior_values[solve_nodes], nan=0.0)
-            augmented = np.vstack((matrix, np.sqrt(regularization) * np.eye(len(solve_nodes))))
-            augmented_target = np.concatenate((target, np.sqrt(regularization) * prior_vector))
+            # Missing history is not evidence of zero flow. Penalize deviations
+            # only from actual priors and leave non-identifiable flows unknown.
+            penalties = np.sqrt(regularization) * eligible[solve_nodes]
+            augmented = np.vstack((matrix, np.diag(penalties)))
+            augmented_target = np.concatenate((target, penalties * prior_vector))
+            null_projector = np.eye(len(solve_nodes)) - np.linalg.pinv(augmented) @ augmented
+            identifiable = np.linalg.norm(null_projector, axis=1) < 1e-8
             # Solve the regularized nonnegative least-squares objective by
             # projected gradient descent; clipping an unconstrained solution
             # would not in general solve the constrained problem.
@@ -203,7 +206,7 @@ def clean_tick(raw: np.ndarray, tick: int, history_flow: np.ndarray,
             residual = np.linalg.norm(matrix @ candidate - target) / max(np.linalg.norm(target), 1.0)
             if converged and np.isfinite(candidate).all() and residual <= residual_tolerance:
                 solved_nodes = {int(sid) for ix, sid in enumerate(solve_nodes)
-                                if np.any(np.abs(matrix[:, ix]) > 0)}
+                                if identifiable[ix] and np.any(np.abs(matrix[:, ix]) > 0)}
                 if solved_nodes:
                     solved = True
                     for ix, sid in enumerate(solve_nodes):
@@ -252,3 +255,38 @@ def clean_event(event: dict[str, Any], history_flow: np.ndarray,
     cleaned["observations"] = result.event_observations()
     cleaned["imputation_provenance"] = result.provenance
     return cleaned
+
+
+def audit_case(flow: np.ndarray, incoming: list[int], outgoing: list[int], target: int,
+               val_start: int, test_start: int) -> dict[str, float | int]:
+    """Hide target[t] independently at each t. All other branches must be observed."""
+    if not 0 < val_start < test_start < len(flow):
+        raise ValueError("Expected nonempty chronological splits")
+    if target in outgoing:
+        positive, negative = incoming, outgoing
+    elif target in incoming:
+        positive, negative = outgoing, incoming
+    else:
+        raise ValueError("Target is outside this junction")
+    # Balance equation assumes negligible storage change over one tick.
+    others = [i for i in negative if i != target]
+    balance = flow[:, positive].sum(axis=1) - flow[:, others].sum(axis=1)
+    truth = flow[val_start:, target]
+    prior = flow[val_start - 1:-1, target]
+    estimate = balance[val_start:]
+    n_val = test_start - val_start
+
+    def errors(weight):
+        blended = np.maximum(0, prior + weight * (estimate - prior))
+        return np.abs(blended - truth)
+
+    # Minimize validation MAE, breaking ties in favor of the temporal prior.
+    weight = min(np.linspace(0, 1, 21), key=lambda w: errors(w)[:n_val].mean())
+    return {
+        "target": target, "test_ticks": len(truth) - n_val,
+        "prior_mae": errors(0)[n_val:].mean(),
+        "balance_mae": errors(1)[n_val:].mean(),
+        "validation_weight": weight,
+        "blend_mae": errors(weight)[n_val:].mean(),
+        "negative_balance_fraction": (estimate[n_val:] < 0).mean(),
+    }

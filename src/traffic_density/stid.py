@@ -45,15 +45,24 @@ class STIDLite(nn.Module):
         self.register_buffer("target_mean", torch.as_tensor(target_mean, dtype=torch.float32))
         self.register_buffer("target_scale", torch.as_tensor(target_scale, dtype=torch.float32))
 
-    def forward(self, features: torch.Tensor, sensor_ids: torch.Tensor,
-                horizon_ids: torch.Tensor, calendar: torch.Tensor) -> torch.Tensor:
+    def encode(self, features: torch.Tensor, sensor_ids: torch.Tensor,
+               horizon_ids: torch.Tensor, calendar: torch.Tensor) -> torch.Tensor:
         x = torch.cat((features, self.sensor_embedding(sensor_ids),
                        self.horizon_embedding(horizon_ids), calendar), dim=1)
-        normalized = self.network(x)
+        for layer in list(self.network.children())[:-1]:
+            x = layer(x)
+        return x
+
+    def decode(self, hidden: torch.Tensor) -> torch.Tensor:
+        normalized = self.network[-1](hidden)
         raw = normalized * self.target_scale + self.target_mean
         return torch.stack((torch.nn.functional.softplus(raw[:, 0]),
                             torch.sigmoid(raw[:, 1]),
                             torch.nn.functional.softplus(raw[:, 2]) + 1e-3), dim=1)
+
+    def forward(self, features: torch.Tensor, sensor_ids: torch.Tensor,
+                horizon_ids: torch.Tensor, calendar: torch.Tensor) -> torch.Tensor:
+        return self.decode(self.encode(features, sensor_ids, horizon_ids, calendar))
 
 
 def _valid_origins(start: int, end: int) -> np.ndarray:
@@ -184,6 +193,7 @@ def train_and_benchmark(data_path: str | Path, graph_path: str | Path,
     train_steps = torch.from_numpy(train_origins.astype(np.int64))
     best_val, best_epoch, best_state, stale_epochs = float("inf"), 0, None, 0
 
+    history = []
     for epoch in range(1, epochs + 1):
         model.train()
         order = torch.randperm(total_records)
@@ -218,6 +228,8 @@ def train_and_benchmark(data_path: str | Path, graph_path: str | Path,
                 truth = raw_tensor[int(step) + horizons + 1, sensors]
                 val_losses.append(float(torch.mean(torch.square((pred - truth) / target_scale_t))))
         val_loss = float(np.mean(val_losses))
+        history.append({"epoch": epoch, "train_batch_mean_scaled_huber": float(np.mean(losses)),
+                        "validation_scaled_mse": val_loss})
         print(f"epoch={epoch} train_loss={np.mean(losses):.6f} validation_loss={val_loss:.6f}", flush=True)
         if val_loss < best_val:
             best_val, best_epoch = val_loss, epoch
@@ -244,13 +256,16 @@ def train_and_benchmark(data_path: str | Path, graph_path: str | Path,
             "validation": [train_end, val_end], "test": [val_end, data.steps]},
         "train_origins_used": len(train_origins), "validation_origins_for_early_stopping": len(val_origins),
         "test_origins_scored": len(test_origins), "seed": seed, "best_epoch": best_epoch,
-        "epochs_requested": epochs, "validation_loss_scaled_huber": best_val,
+        "epochs_requested": epochs, "validation_loss_scaled_mse": best_val,
+        "batch_size": batch_size, "patience": patience, "threads": torch.get_num_threads(),
+        "device": str(feature_tensor.device), "torch_version": str(torch.__version__),
         "feature_mean": feature_mean.tolist(), "feature_scale": feature_scale.tolist(),
         "target_mean": target_mean.tolist(), "target_scale": target_scale.tolist(),
         "output_bounds": {"flow": ">=0", "occupancy": "[0,1]", "speed": ">0"},
         "distance_graph_use": "neighbor features only; not road/junction topology",
     }
-    report: dict[str, Any] = {"metadata": metadata, "test_metrics": test_rows, "latency": latency}
+    report: dict[str, Any] = {"metadata": metadata, "test_metrics": test_rows,
+                              "latency": latency, "history": history}
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
     torch.save({"state_dict": model.state_dict(), "metadata": metadata}, output / "stid_lite.pt")

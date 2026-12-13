@@ -16,3 +16,5 @@ data/processed/
 storage/pems/
 logs/pems_crawler.log
 RUN_RESULTS.md
+.demo-deps/
+.demo-runtime/

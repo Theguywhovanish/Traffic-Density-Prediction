@@ -60,7 +60,6 @@ def run_demo(
 ) -> dict:
     data = load_pems04(data_path, graph_path)
     estimator, metadata = load_model(model_path, data)
-    logger = make_logger(log_path)
     if start_step is None:
         start_step = metadata["split"]["test"][0] + LOOKBACK
     if ticks <= 0 or delay < 0 or start_step < LOOKBACK or start_step + ticks > data.steps:
@@ -75,6 +74,7 @@ def run_demo(
     Path(predictions_csv).parent.mkdir(parents=True, exist_ok=True)
     pending: dict[int, list[tuple[int, np.ndarray, int]]] = defaultdict(list)
     errors: dict[int, list[float]] = defaultdict(list)
+    logger = make_logger(log_path)
     output_count = 0
     logger.info("BEGIN | source=PEMS04 | sensors=%d | first=%s | ticks=%d | replay_delay=%.2fs",
                 data.sensors, data.timestamp(start_step), ticks, delay)
@@ -138,4 +138,7 @@ def run_demo(
               "prediction_rows": output_count, "online_metrics": metrics,
               "scenario_injected": inject_incident_at >= 0}
     logger.info("END | prediction rows=%d | online scores=%s", output_count, json.dumps(metrics))
+    for handler in list(logger.handlers):
+        logger.removeHandler(handler)
+        handler.close()
     return result

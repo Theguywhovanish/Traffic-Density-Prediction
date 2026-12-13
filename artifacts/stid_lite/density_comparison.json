@@ -1,0 +1,70 @@
+{
+  "target": "estimated density (veh/mile) = 12 * flow_count_5min / speed_mph",
+  "test_origins": 2537,
+  "train_origins": 1000,
+  "seed": 42,
+  "stid_derived": {
+    "15min": {
+      "mae_veh_per_mile": 5.6085,
+      "rmse_veh_per_mile": 17.6736,
+      "persistence_mae": 6.2702,
+      "persistence_rmse": 12.874,
+      "mae_improvement_pct": 10.55
+    },
+    "30min": {
+      "mae_veh_per_mile": 6.4331,
+      "rmse_veh_per_mile": 15.6141,
+      "persistence_mae": 8.2034,
+      "persistence_rmse": 17.2887,
+      "mae_improvement_pct": 21.58
+    },
+    "60min": {
+      "mae_veh_per_mile": 7.689,
+      "rmse_veh_per_mile": 17.5475,
+      "persistence_mae": 11.9469,
+      "persistence_rmse": 23.8657,
+      "mae_improvement_pct": 35.64
+    }
+  },
+  "ridge": {
+    "15min": {
+      "mae_veh_per_mile": 5.7307,
+      "rmse_veh_per_mile": 11.7142,
+      "persistence_mae": 6.2702,
+      "persistence_rmse": 12.874,
+      "mae_improvement_pct": 8.6
+    },
+    "30min": {
+      "mae_veh_per_mile": 7.3629,
+      "rmse_veh_per_mile": 15.5736,
+      "persistence_mae": 8.2034,
+      "persistence_rmse": 17.2887,
+      "mae_improvement_pct": 10.25
+    },
+    "60min": {
+      "mae_veh_per_mile": 10.1087,
+      "rmse_veh_per_mile": 20.3498,
+      "persistence_mae": 11.9469,
+      "persistence_rmse": 23.8657,
+      "mae_improvement_pct": 15.39
+    }
+  },
+  "training_min_mph": 3.0,
+  "speed_diagnostics": {
+    "15min": {
+      "min_predicted_mph": 0.07794765383005142,
+      "below_training_min_count": 30,
+      "below_training_min_squared_error_share": 0.5099481203537315
+    },
+    "30min": {
+      "min_predicted_mph": 0.40501299500465393,
+      "below_training_min_count": 14,
+      "below_training_min_squared_error_share": 0.12341944734791442
+    },
+    "60min": {
+      "min_predicted_mph": 0.9394744634628296,
+      "below_training_min_count": 18,
+      "below_training_min_squared_error_share": 0.0523965390979594
+    }
+  }
+}
