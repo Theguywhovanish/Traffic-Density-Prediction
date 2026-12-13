@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 from html.parser import HTMLParser
 import logging
 from pathlib import Path
 import re
+import socket
 import sqlite3
 import sys
 import time
@@ -381,6 +383,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--output-dir", type=Path, default=ROOT / "data/raw/pems_realtime")
     p.add_argument("--database", type=Path, default=ROOT / "data/pems_crawler.sqlite3")
     p.add_argument("--log-file", type=Path, default=ROOT / "logs/pems_crawler.log")
+    p.add_argument("--status-file", type=Path, help="Publish the latest poll result for the dashboard")
     return p
 
 
@@ -395,7 +398,7 @@ def run_cycle(args: argparse.Namespace, db: sqlite3.Connection | None) -> None:
     directories = discover_directories(args.districts, args.timeout_seconds)
     files = discover_files(directories, args.timeout_seconds)
     LOG.info("discovered %d timestamped 5-minute aggregate file(s)", len(files))
-    pending = 0
+    pending = failed = 0
     for item in sorted(files, key=lambda file: (file.district, file.published_at)):
         if db is not None and is_successful(db, item):
             continue
@@ -406,13 +409,36 @@ def run_cycle(args: argparse.Namespace, db: sqlite3.Connection | None) -> None:
         if db is None:
             raise RuntimeError("database must be initialized outside dry-run mode")
         try:
-            download(item, args.output_dir, db, args.timeout_seconds, args.retries)
+            if not download(item, args.output_dir, db, args.timeout_seconds, args.retries):
+                failed += 1
         except Exception:
+            failed += 1
             LOG.exception("unexpected error processing D%02d %s", item.district, item.filename)
+    if failed:
+        raise RuntimeError(f"{failed} of {pending} pending PeMS downloads failed. See crawler log.")
     if args.dry_run:
         LOG.info("dry-run complete: %d file(s) eligible; no downloads or state changes", pending)
     else:
         LOG.info("cycle complete: %d file(s) pending", pending)
+
+
+def poll(args: argparse.Namespace, db: sqlite3.Connection | None) -> bool:
+    error = None
+    try:
+        run_cycle(args, db)
+    except (URLError, OSError, RuntimeError, ValueError) as exc:
+        if isinstance(getattr(exc, "reason", exc), socket.gaierror):
+            error = "DNS lookup failed for pems.dot.ca.gov. Check network access for the crawler."
+        else:
+            error = str(exc)
+        LOG.error("PeMS poll failed: %s", error)
+    if args.status_file:
+        args.status_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = args.status_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"last_poll": datetime.now().astimezone().isoformat(),
+                                   "last_error": error}), encoding="utf-8")
+        tmp.replace(args.status_file)
+    return error is None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -424,13 +450,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         while True:
             started = time.monotonic()
-            try:
-                run_cycle(args, db)
-            except (HTTPError, URLError, TimeoutError, OSError, RuntimeError, ValueError):
-                LOG.exception("PeMS polling cycle failed; retaining SQLite history and retrying next cycle")
+            ok = poll(args, db)
             if args.once:
-                break
-            remaining = max(0.0, args.interval_seconds - (time.monotonic() - started))
+                return 0 if ok else 1
+            interval = args.interval_seconds if ok else min(args.interval_seconds, 60)
+            remaining = max(1.0, interval - (time.monotonic() - started))
             LOG.info("next check in %.0f seconds; press Ctrl+C to stop", remaining)
             time.sleep(remaining)
     except KeyboardInterrupt:

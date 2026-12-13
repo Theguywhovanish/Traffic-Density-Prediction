@@ -6,8 +6,25 @@ import csv
 import os
 from pathlib import Path
 
-from traffic_density.data import load_pems04
+from traffic_density.data import build_neighbor_index, load_pems04
+from traffic_density.pems_ingest import load_sensor_mapping
 from traffic_density.pipeline import chronological_boundaries
+
+
+def export_neighbors(graph, mapping, output, sensors=269):
+    """Resolve compact graph endpoints back to the original PEMS04 sensor IDs."""
+    rows = load_sensor_mapping(mapping, sensors)
+    neighbors = build_neighbor_index(Path(graph), sensors)
+    dest = Path(output)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("w", newline="", encoding="utf-8") as fp:
+        writer = csv.writer(fp)
+        writer.writerow(["sensor_id", "station_id", "mapping_evidence", "slot", "neighbor_id"])
+        for row in rows:
+            # Repeated slots are deliberate, including self for isolated nodes.
+            for slot, index in enumerate(neighbors[row.model_sensor_id]):
+                writer.writerow([row.source_sensor_id, row.station_id, row.mapping_evidence,
+                                 slot, rows[index].source_sensor_id])
 
 
 def export_batch_csv(data_path: str | Path, distance_path: str | Path,

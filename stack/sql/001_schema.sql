@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS observations (
     speed DOUBLE PRECISION NOT NULL,
     density DOUBLE PRECISION NOT NULL,
     synthetic BOOLEAN NOT NULL DEFAULT FALSE,
-    received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (step, sensor_id)
 );
 
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS forecasts (
     origin_density DOUBLE PRECISION NOT NULL,
     model_name TEXT NOT NULL DEFAULT 'Ridge',
     absolute_error DOUBLE PRECISION,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (origin_step, sensor_id, horizon_min)
 );
 

@@ -42,10 +42,10 @@ th{color:#adc3df;font-weight:600}.muted{color:var(--muted)}.ok{color:var(--mint)
 #nodeDetails{margin:10px 0;color:var(--text);font-size:14px}
 </style>
 </head><body>
-<header><h1>PeMS District 4 · Traffic Monitor</h1><p id="modelLabel"></p><p>Live 5-minute measurements · PeMS crawl → Kafka → predictor → dashboard</p></header>
+<header><h1>PeMS District 4 · Traffic Monitor</h1><p id="modelLabel"></p><p id="pipeline">Live 5-minute measurements · PeMS crawl → Kafka → predictor → dashboard</p></header>
 <main>
 <div class="cards">
-<div class="card">Sensor observations<strong id="obs">—</strong><span class="sub">Persisted in PostgreSQL</span></div>
+<div class="card">Sensor observations<strong id="obs">—</strong><span class="sub" id="database">Persisted in PostgreSQL</span></div>
 <div class="card">Forecasts issued<strong id="pred">—</strong><span class="sub">15 / 30 / 60 minutes</span></div>
 <div class="card">Verified forecasts<strong id="verified">—</strong><span class="sub">Observed target timestamp reached</span></div>
 <div class="card">Spark batch status<strong id="batch">—</strong><span class="sub">Training-only historical baseline</span></div>
@@ -83,6 +83,7 @@ th{color:#adc3df;font-weight:600}.muted{color:var(--muted)}.ok{color:var(--mint)
 <section class="panel"><h3>Live forecast quality</h3><div class="table-wrap"><table><thead><tr><th>Horizon</th><th>Verified examples</th><th>Online MAE (vehicles/mile)</th></tr></thead><tbody id="quality"></tbody></table></div></section>
 <section class="panel"><div class="panel-title"><div><h3>Sensor inspection</h3><p>Forecasts verify after their target 5-minute measurements arrive.</p></div><label>Mapped source sensor <select id="sensor"></select></label></div>
 <p id="reconciliation" class="muted">Waiting for observations…</p>
+<p id="profile" class="sub" hidden></p>
 <p id="forecastWindow" class="sub">Loading recent forecast history…</p>
 <div class="table-wrap forecast-wrap"><table><thead><tr><th>Origin step</th><th>Horizon</th><th>Prediction (veh/mi)</th><th>Absolute error</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <p class="sub">PeMS District 4 source data are 5-minute station aggregates. Density is estimated from flow and speed.</p>
@@ -260,13 +261,15 @@ function updateFreshness(status){
   const provisional=Number(status.provisional_mapping_sensors||0);
   const timeText=eventTime?new Date(eventTime).toLocaleString():'waiting for first complete tick';
   const sourceFile=status.last_source_file||ingest.last_source_file||'';
-  const error=ingest.last_error;
+  const error=status.crawler_status?.last_error||ingest.last_error;
   const stale=age===null||age>900||count!==expected||Boolean(error);
   const ageText=age===null?'':` | feed age ${Math.floor(age/60)}m`;
   const fileText=sourceFile?` | ${sourceFile}`:'';
   $('ingestStatus').textContent=error?`Ingest error: ${error}`:`PeMS D04 ${count}/${expected} sensors | ${provisional} provisional station mappings | ${timeText}${ageText}${fileText}`;
   $('ingestStatus').classList.toggle('stale',stale);
   $('mapSummary').classList.toggle('stale',stale);
+  if(!error && (ingest.contiguous_ticks||0)<13 && !status.forecasts)
+    $('ingestStatus').textContent+=' | Forecast warm-up '+(ingest.contiguous_ticks||0)+'/13';
   if(currentNetwork?.nodes.length){
     $('mapSummary').textContent=`${currentNetwork.nodes.length}/${expected} live sensors | ${timeText}${ageText}`;
   }
@@ -277,6 +280,21 @@ function syncSensorOptions(sensorIds){
     select.innerHTML=ids.map(id=>`<option value="${id}">Sensor ${id}</option>`).join('');
   }
   if(ids.length&&!ids.includes(current))select.value=String(ids[0]);
+}
+let profileRequest=0;
+async function showProfile(sid){
+  const request=++profileRequest;
+  $('profile').hidden=false;
+  try{
+    const result=await get('/api/analytics/'+sid);
+    if(request!==profileRequest)return;
+    const p=result.sensor;
+    $('profile').textContent=p?
+      'Spark training history · '+n(p.rows)+' readings · Mean density '+n(p.mean_density)+' veh/mi · Neighbor mean '+n(p.mean_neighbor_density)+' veh/mi':
+      'Waiting for the Spark training profiles.';
+  }catch(error){
+    if(request===profileRequest)$('profile').textContent='MongoDB training profiles unavailable.';
+  }
 }
 async function refresh(){if(refreshing)return;refreshing=true;try{
   const horizon=Number($('mapHorizon').value);const [s,m,net,geoResult]=await Promise.all([get('/api/status'),get('/api/metrics'),get('/api/network'),get(`/api/geo/network?horizon_min=${horizon}`).then(data=>({data})).catch(error=>({error:error.message}))]);
@@ -289,6 +307,13 @@ async function refresh(){if(refreshing)return;refreshing=true;try{
   $('quality').innerHTML=m.online_metrics.map(r=>`<tr><td>+${r.horizon_min} min</td><td>${n(r.n)}</td><td>${n(r.mae)}</td></tr>`).join('')||'<tr><td colspan="3">Waiting for live targets to arrive</td></tr>';
   currentNetwork=net;if(geoResult.data)drawGeo(geoResult.data);else drawGeoUnavailable(geoResult.error);drawNetwork(net);updateFreshness(s);
   const sid=Number($('sensor').value||s.sensor_ids?.[0]||0);
+  if(s.analytics_enabled)showProfile(sid);
+  if(s.runtime==='local'){
+    $('pipeline').textContent='Live 5-minute measurements · PeMS files → local predictor → dashboard';
+    $('database').textContent='Persisted in SQLite';
+    $('batch').textContent='OFF';
+    $('speed').textContent='Spark is disabled in local mode.';
+  }
   const [rec,f]=await Promise.all([get(`/api/reconciliation/${sid}`),get(`/api/forecasts/${sid}?limit=45`)]);
   $('reconciliation').textContent=rec.status==='ready'?`Observed: ${n(rec.observed_density)} | Historical baseline: ${n(rec.historical_mean_density)} | Difference: ${n(rec.density_delta)} vehicles/mile`:`Status: ${rec.status}`;
   const verified=f.forecasts.filter(r=>r.absolute_error!=null).length;

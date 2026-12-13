@@ -25,7 +25,9 @@ def feed_files(directory: str | Path) -> list[Path]:
 
 def bootstrap_ticks(directory: str | Path, sensors: tuple[SensorMap, ...],
                     count: int = 13, scan_limit: int = 40) -> list[D04Tick]:
-    """Find the latest contiguous, complete window needed to warm up the model."""
+    """Start with the newest contiguous readings, even during cold start."""
+    if count < 1:
+        raise ValueError("Bootstrap count must be positive")
     paths = feed_files(directory)[-scan_limit:]
     ticks: list[D04Tick] = []
     for path in paths:
@@ -33,14 +35,16 @@ def bootstrap_ticks(directory: str | Path, sensors: tuple[SensorMap, ...],
             ticks.append(parse_d04_file(path, sensors))
         except (OSError, ValueError) as exc:
             LOG.warning("Ignoring invalid bootstrap tick %s: %s", path.name, exc)
-    ticks.sort(key=lambda tick: tick.step)
-    for end in range(len(ticks), 0, -1):
-        start = end - 1
-        while start > 0 and ticks[start - 1].step + 1 == ticks[start].step:
-            start -= 1
-        if end - start >= count:
-            return ticks[end - count:end]
-    raise ValueError(f"Need {count} contiguous complete D04 ticks; found {len(ticks)} valid in scan window")
+    if not ticks:
+        if not paths:
+            return []
+        raise ValueError(f"No complete D04 readings in the last {len(paths)} files")
+    by_step = {tick.step: tick for tick in ticks}
+    last = max(by_step)
+    start = last
+    while last - start + 1 < count and start - 1 in by_step:
+        start -= 1
+    return [by_step[i] for i in range(start, last + 1)]
 
 
 def send_available(directory: str | Path, sensors: tuple[SensorMap, ...],
@@ -69,7 +73,10 @@ def send_available(directory: str | Path, sensors: tuple[SensorMap, ...],
         if state.get("last_step") is not None and tick.step <= int(state["last_step"]):
             continue
         publish(tick.event())
+        consecutive = (state.get("contiguous_ticks", 0) + 1
+                       if state.get("last_step") == tick.step - 1 else 1)
         state.update({
+            "contiguous_ticks": consecutive,
             "last_step": tick.step,
             "last_event_time": tick.timestamp,
             "last_source_file": tick.source_file,

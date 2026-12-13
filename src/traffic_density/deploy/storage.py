@@ -1,4 +1,4 @@
-"""PostgreSQL serving writes. Each full tick is transactional and idempotent."""
+"""Transactional serving writes for Compose (Postgres) and local D04 (SQLite)."""
 
 from __future__ import annotations
 
@@ -39,6 +39,10 @@ def _ensure_live_columns(conn) -> None:
 
 
 def db_connection():
+    if path := os.getenv("D04_SQLITE_PATH"):
+        from .local_db import connect
+        return connect(path)
+
     import psycopg
 
     # Read queries do not leave an implicit outer transaction open; commit_tick
@@ -145,5 +149,5 @@ def commit_tick(conn, event: dict[str, Any], data: np.ndarray,
 
 
 def rows_as_dict(cur) -> list[dict]:
-    columns = [desc.name for desc in cur.description]
+    columns = [desc[0] for desc in cur.description]
     return [dict(zip(columns, row)) for row in cur.fetchall()]
